@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF3F2">
+<script>(function(){try{var p=localStorage.getItem('pink-ledger-theme')||'auto';var d=p==='dark'||(p!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d) document.documentElement.setAttribute('data-theme','dark');var ac=(localStorage.getItem('pink-ledger-accent')||'').toLowerCase();var map={'#a8813f':'tea','#3e7c8a':'blue','#4f7b62':'sage','#7c6394':'plum','#5a5f6b':'ink'};var key=map[ac]||'rose';var lightBar={rose:'#FBF3F2',tea:'#FBF3E9',blue:'#EDF5F5',sage:'#F0F5F1',plum:'#F6F2F8',ink:'#F4F4F5'};var darkBar={rose:'#2E2228',tea:'#221C15',blue:'#161F23',sage:'#19231D',plum:'#221C27',ink:'#1B1C1F'};var bar=d?darkBar[key]:lightBar[key];var tm=document.querySelector('meta[name="theme-color"]');if(tm) tm.setAttribute('content',bar);var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb) sb.setAttribute('content',d?'black-translucent':'default');var cm=document.querySelector('meta[name="color-scheme"]');if(cm) cm.setAttribute('content',d?'dark light':'light dark');document.documentElement.setAttribute('data-accent-key',key);var fs=localStorage.getItem('pink-ledger-fsize')||'sm';document.documentElement.setAttribute('data-fsize',fs);}catch(e){}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="我的账本">
+<meta name="format-detection" content="telephone=no">
+<title>我的账本 · 这个月你还能花多少</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%0A%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20fill%3D%22%23C25A6E%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M176%2096h160c13.255%200%2024%2010.745%2024%2024v288l-104-64-104%2064V120c0-13.255%2010.745-24%2024-24z%22%20fill%3D%22%23FBF3F0%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22176%22%20r%3D%2216%22%20fill%3D%22%23D9B36C%22%2F%3E%0A%3C%2Fsvg%3E%0A">
+<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+<link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
+<link rel="stylesheet" href="assets/v5.0.0/style.css">
+</head>
+<body>
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-inner">
+    <span class="boot-seal"></span>
+    <b id="bootTitle">我的账本</b>
+    <span class="boot-sub">这个月你还能花多少</span>
+  </div>
+</div>
+<script>
+(function(){try{var n=localStorage.getItem('pink-ledger-name');if(n&&n.trim()){n=n.trim();if(n==='冷少の'&&!localStorage.getItem('pink-ledger-name-custom'))n='我的';var b=document.getElementById('bootTitle');if(b)b.textContent=n+'账本';}}catch(e){}})();
+</script>
+<div class="aura" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="wrap">
+
+<div class="updbanner" id="updateBanner" hidden role="status" aria-live="polite">
+    <span class="upd-dot" aria-hidden="true"></span>
+    <span class="upd-txt">有新版本啦，点一下刷新就能用上</span>
+    <button class="upd-btn" id="updateReloadBtn" type="button">刷新</button>
+    <button class="upd-x" id="updateDismissBtn" type="button" aria-label="稍后提醒">×</button>
+  </div>
+  <div class="updbanner instbanner" id="installBanner" hidden role="region" aria-label="安装到桌面">
+    <span class="upd-dot" aria-hidden="true"></span>
+    <span class="upd-txt" id="installBannerTxt">加到手机桌面，像独立 App 一样全屏秒开</span>
+    <button class="upd-btn" id="installBannerBtn" type="button">安装</button>
+    <button class="upd-x" id="installDismissBtn" type="button" aria-label="暂不安装">×</button>
+  </div>
+  <div class="head anim">
+    <div class="mark">
+      <div class="mark-top">
+        <h1 id="bookTitle">我的账本</h1>
+        <button class="ledger-sw-pill" id="ledgerSwitchPill" type="button" hidden>
+          <span class="lsw-dot"></span><span id="ledgerSwitchTxt">切换合账</span>
+        </button>
+      </div>
+      <p id="monthLabel">2026 年 12 月</p>
+    </div>
+    <div class="settings">
+      <div class="set"><span><span id="totalLabel">可支配总额</span></span><em class="setval" id="totalView">¥0</em></div>
+      <label class="set"><span>本月储蓄</span><input id="saveInput" type="number" inputmode="decimal" step="1" min="0"></label>
+    </div>
+  </div>
+
+  <div class="monthbar anim" id="monthbar"></div>
+
+  <div class="searchbar anim">
+    <div class="sbox">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 5 5"/></svg>
+      <input id="searchInput" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="搜备注、分类、金额、日期" aria-label="搜索账目">
+      <button id="searchClear" type="button" aria-label="清空搜索" hidden>清空</button>
+    </div>
+    <span class="smeta" id="searchMeta" hidden aria-live="polite"></span>
+  </div>
+
+  <div class="hqbar anim" id="homeQuickBar" aria-label="快捷入口" hidden>
+    <button class="hqpill" id="hqBills" type="button" data-hq-tab="book" data-hq-sec="billSec"><i class="hqdot" style="--hq:var(--rose)"></i><span>周期账单</span><em id="hqBillsMeta">去添加</em></button>
+    <button class="hqpill" id="hqBudget" type="button" data-hq-tab="book" data-hq-sec="budgetSec"><i class="hqdot" style="--hq:var(--warn)"></i><span>月度预算</span><em id="hqBudgetMeta">未设</em></button>
+    <button class="hqpill" id="hqPayday" type="button" data-hq-tab="book" data-hq-sec="paydaySec"><i class="hqdot" style="--hq:var(--cash)"></i><span>发薪账期</span><em id="hqPaydayMeta">1号</em></button>
+    <button class="hqpill" id="hqCloud" type="button" data-hq-tab="data" data-hq-sec="cloudSec"><i class="hqdot" id="hqCloudDot" style="--hq:var(--muted)"></i><span>云备份</span><em id="hqCloudMeta">未登录</em></button>
+    <button class="hqpill" id="hqShortcut" type="button" data-hq-tab="general" data-hq-sec="shortcutSec"><i class="hqdot" style="--hq:var(--bbz)"></i><span>背点识图</span><em>iPhone</em></button>
+    <button class="hqdismiss" id="hqDismiss" type="button" aria-label="收起新手引导" title="收起未设置的入口" hidden>×</button>
+  </div>
+
+  <div class="billdue" id="billDue" hidden role="status" aria-live="polite">
+    <div class="bdt"><b id="billDueTitle"></b><span id="billDueSub"></span></div>
+    <div class="bda"><button class="bdgo" id="billDueGo" type="button">补记</button><button class="bdlater" id="billDueLater" type="button">稍后</button></div>
+  </div>
+
+  <!-- ===== 7B 双人/闺蜜端到端加密共享账本视图 ===== -->
+  <section class="shared-view card anim" id="sharedView" hidden>
+    <div class="sh-head">
+      <div>
+        <h2 id="shRoomTitle">我们的合账</h2>
+        <p id="shRoomSub">端到端加密共享 · 实时算清谁多垫了多少</p>
+      </div>
+      <div class="sh-head-acts">
+        <button class="wbtn" id="shSyncBtn" type="button">同步</button>
+        <button class="wbtn" id="shBackBtn" type="button">回私账</button>
+      </div>
+    </div>
+    <div class="sh-settle" id="shSettleBox">暂无共同花销，记一笔即可自动结算。</div>
+    <div class="sh-add">
+      <input id="shNote" type="text" maxlength="20" placeholder="项目，如：火锅、酒店" autocomplete="off">
+      <input id="shAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="金额 ¥">
+      <select id="shSplit" aria-label="分摊方式">
+        <option value="aa">两人平摊 (AA)</option>
+        <option value="other">对方全额 (我代付)</option>
+      </select>
+      <button id="shAddBtn" type="button">记一笔</button>
+    </div>
+    <ul class="asset-list sh-list" id="shList"></ul>
+  </section>
+
+  <div class="grid">
+
+    <section class="ledger card anim" id="ledgerCard">
+      <div class="addbar">
+        <input id="quickInput" type="text" inputmode="text" placeholder="奶茶 15 微信" autocomplete="off">
+        <button class="voicebtn" id="voiceBtn" type="button" title="语音随口记账" aria-label="语音记账">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+        </button>
+        <button class="scanbtn" id="scanBtn" type="button" title="上传或粘贴账单截图识图入账" aria-label="识图入账">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8.5A2.5 2.5 0 0 1 7 6h1.8l1.2-1.8h4L15.2 6H17a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 17 19H7a2.5 2.5 0 0 1-2.5-2.5v-8Z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+          <span>识图</span>
+        </button>
+        <input id="scanImgInput" type="file" accept="image/*" hidden>
+        <button id="addBtn" type="button">记一笔</button>
+      </div>
+      <div class="parsehint-row">
+        <span class="parsehint-short">像发消息一样写就行，也支持截图识账和 AA 分账</span>
+        <button class="help-toggle" id="helpToggleBtn" type="button" aria-expanded="false" aria-controls="parseHint">写法 ▾</button>
+      </div>
+      <div class="parsehint-wrap" id="parseHintWrap">
+        <div class="parsehint" id="parseHint">
+          <b>常用写法：</b>日常消费「奶茶 15 微信」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借出/收回「借张三 200」「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
+        </div>
+      </div>
+      <p class="kbdhint">电脑端：按 N 聚焦输入，Esc 清空或关闭，Enter 记账</p>
+      <div class="tplbar" id="tplBar">
+        <span class="tpllabel">记账模板</span>
+        <div class="tplchips" id="tplChips" aria-label="常用记账模板"></div>
+        <button class="tplsave" id="tplSave" type="button">保存为模板</button>
+      </div>
+      <div class="undobar" id="undoBar" hidden role="status" aria-live="polite">
+        <span id="undoMsg"></span><button id="undoBtn" type="button">撤销</button>
+      </div>
+      <div class="tabs">
+        <button class="tab on" type="button" data-tab="exp">支出 <em id="cntExp">0 笔</em></button>
+        <button class="tab" type="button" data-tab="inc">收入 <em id="cntInc">0 笔</em></button>
+        <button class="tab" type="button" data-tab="adj">调整 <em id="cntAdj">0 笔</em></button>
+      </div>
+      <div class="catbar" id="catBar"></div>
+      <div class="tagbar" id="tagBar" hidden></div>
+      <div class="tagsum" id="tagSummary" hidden></div>
+      <div class="hintline">
+        <span>点击金额可修改 · 点击账户可切换</span>
+        <span id="incomeTotal"></span>
+      </div>
+      <div class="debthint" id="debtHint" style="display:none"></div>
+      <div class="debtcard" id="debtCard" hidden>
+        <div class="debtcard-h"><b>人情往来</b><span id="debtCardSum"></span></div>
+        <ul class="debtlist" id="debtList"></ul>
+      </div>
+      <ul class="rows" id="rows"></ul>
+    </section>
+
+    <aside class="board card anim">
+      <div class="panel">
+        <p class="eyebrow" id="availLabel">本月可用</p>
+        <p class="big" id="availBig"><span class="cur">¥</span><span id="availNum">0</span></p>
+        <p class="subline" id="dailyLine">日均可用 <b>¥0</b></p>
+        <div class="iot">
+          <span class="down">本月支出 <b id="iotSpent">¥0</b></span>
+          <span class="up">本月收入 <b id="iotIncome">¥0</b></span>
+        </div>
+        <div class="bar"><i id="barFill"></i></div>
+        <div class="barlg"><span id="lgSpent">已支出 ¥0</span><span id="lgPocket">可用 ¥0</span></div>
+        <div class="budgetbar" id="budgetBar" hidden><i id="budgetBarFill"></i></div>
+        <p class="budgetnote" id="budgetNote" hidden></p>
+      </div>
+
+      <div class="panel">
+        <h2 class="sec">账户余额</h2>
+        <ul class="wallet" id="wallet"></ul>
+        <p class="wnote" id="donateNote"></p>
+      </div>
+
+      <div class="panel">
+        <h2 class="sec">支出构成</h2>
+        <div class="donutwrap">
+          <div class="donut" id="donut">
+            <div class="hole"><b id="donutTotal">¥0</b><span>总支出</span></div>
+          </div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="sec">本月洞察</h2>
+        <div class="truth"><ul id="truth"></ul></div>
+      </div>
+
+      <div class="panel" id="wishPanel">
+        <h2 class="sec">冷静期沙盒</h2>
+        <div class="wishbar">
+          <input id="wishInput" type="text" placeholder="想买什么？如：耳机 899" autocomplete="off">
+          <button id="wishAddBtn" type="button">先冷静</button>
+        </div>
+        <p class="wishprev" id="wishPreview" hidden></p>
+        <p class="wishsaved" id="wishSaved" hidden></p>
+        <ul class="wishlist" id="wishList"></ul>
+        <p class="wishempty" id="wishEmpty">放进 72 小时冷静期，先看对本月预算的影响；忍住了就记入省钱成就。</p>
+        <div class="jar-wrap" id="jarWrap">
+          <div class="jar-head"><b>心愿攒钱罐</b><span>冷静期忍住省下的钱会自动攒进来</span></div>
+          <div class="wishbar jarbar">
+            <input id="jarInput" type="text" placeholder="设个小心愿，如：换耳机 1200" autocomplete="off">
+            <button id="jarAddBtn" type="button">建心愿</button>
+          </div>
+          <ul class="jarlist" id="jarList"></ul>
+          <p class="wishempty" id="jarEmpty">还没有心愿罐，建一个让每次克制都更有盼头。</p>
+        </div>
+      </div>
+
+      <div class="panel" id="assetPanel" hidden>
+        <div class="asset-head">
+          <h2 class="sec" style="margin:0">在用好物</h2>
+          <span class="asset-sum" id="assetSum"></span>
+        </div>
+        <ul class="asset-list" id="assetList"></ul>
+      </div>
+
+      <div class="panel" id="radarPanel" hidden>
+        <div class="asset-head">
+          <h2 class="sec" style="margin:0">订阅雷达</h2>
+          <button class="wbtn" id="radarAiBtn" type="button">账房体检</button>
+        </div>
+        <ul class="asset-list" id="radarList"></ul>
+      </div>
+
+      <div class="panel" id="capsulePanel">
+        <div class="asset-head">
+          <h2 class="sec" style="margin:0">月度时光胶囊</h2>
+          <span class="asset-sum" id="capsuleStatus">本月未封存</span>
+        </div>
+        <div id="capsuleWriteBox">
+          <div class="wishbar">
+            <input id="capsuleInput" type="text" maxlength="80" placeholder="给月底的自己留一句话或小目标…" autocomplete="off">
+            <button id="capsuleSealBtn" type="button">封存</button>
+          </div>
+          <p class="wishempty">月初写下寄语并封存，月末自动拆封并可请账房写一封私房回信。</p>
+        </div>
+        <div id="capsuleSealedBox" hidden>
+          <p class="capsule-lock" id="capsuleLockTip">已封存，将在本账期最后两天自动拆封。</p>
+          <button class="wbtn" id="capsulePeekBtn" type="button">提前拆封看看</button>
+        </div>
+        <div id="capsuleOpenBox" hidden>
+          <blockquote class="capsule-quote" id="capsuleQuote"></blockquote>
+          <div class="capsule-reply" id="capsuleReply" hidden></div>
+          <div class="capsule-acts">
+            <button class="wbtn good" id="capsuleAiBtn" type="button">请账房写回信</button>
+            <button class="wbtn" id="capsuleResetBtn" type="button">重写寄语</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="report card anim">
+      <div class="rhead">
+        <div>
+          <h2 id="rTitle">收支月报</h2>
+          <p id="rSub">—</p>
+        </div>
+        <div class="seal" id="rSeal"><span id="rSealText">已结账</span></div>
+      </div>
+      <div class="rgrid">
+        <div class="rcell"><span>收入</span><b id="rIncome">¥0</b></div>
+        <div class="rcell"><span>支出</span><b id="rSpent">¥0</b></div>
+        <div class="rcell"><span id="rCarryLabel">结转到下月</span><b id="rCarry">¥0</b></div>
+      </div>
+      <div class="heatwrap">
+        <div class="heathead"><h3>每日支出</h3><div class="heatmeta"><span id="heatMonth">—</span><span id="heatMax"></span></div></div>
+        <div class="heatgrid" id="heatGrid" role="group" aria-label="每日支出热力图，点日期看当天收支"></div>
+        <div class="heatday" id="heatDay" hidden aria-live="polite"></div>
+        <div class="heatlegend"><span>少</span><i class="hl l0"></i><i class="hl l1"></i><i class="hl l2"></i><i class="hl l3"></i><i class="hl l4"></i><span>多</span></div>
+      </div>
+      <div class="forecast" id="forecastWrap" hidden>
+        <div class="fchead"><h3>月底现金流预测</h3><span>实线已花 · 虚线预计</span></div>
+        <div class="fcchart" id="forecastChart"></div>
+        <p class="fctext" id="forecastText"></p>
+      </div>
+      <div class="rbody">
+        <div class="rleft">
+          <h3>主要支出</h3>
+          <ul class="rtop" id="rTop"></ul>
+        </div>
+        <div class="rright">
+          <h3>本月分析</h3>
+          <ul class="rsays" id="rSays"></ul>
+        </div>
+      </div>
+      <p class="rfoot" id="rFoot"></p>
+      <p class="rextra" id="rExtra"></p>
+      <div class="aibrief">
+        <button class="aibtn" id="aiReportBtn" type="button">让账房写月报</button>
+        <button class="aibtn ghost" id="posterBtn" type="button">生成手账长图</button>
+        <span>长图完全在本地生成，数据不出设备</span>
+      </div>
+    </section>
+
+    <section class="week card anim" id="weekCard">
+      <div class="top">
+        <h2>本周概览</h2>
+        <span id="weekRange">周一至今天</span>
+      </div>
+      <div class="line"></div>
+      <p class="k" id="weekSum">本周花了 <b>¥0</b></p>
+      <p class="k" id="weekWorst">本周最大单笔支出：—</p>
+      <div class="verdict" id="weekVerdict">记完本周账目后，这里会给出总结。</div>
+      <p class="fine">每月支出按账期起算，结余自动结转下期；详情见「设置 → 关于与更新」。</p>
+    </section>
+  </div>
+  <section class="cfg cfg-page" id="aiCfg" aria-label="设置">
+
+  <div class="cfg-head-wrap">
+    <div class="cfg-intro">
+      <div class="cfg-title"><b>设置</b><span>外观、记账习惯与云端备份，改完自动保存</span></div>
+    </div>
+    <div class="cfg-tabs" id="cfgTabs" role="tablist" aria-label="设置分组">
+      <button class="cfgtab on" type="button" role="tab" aria-selected="true" data-ctab="general">常规</button>
+      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="book">记账</button>
+      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="ai">账房</button>
+      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="data">数据</button>
+    </div>
+  </div>
+
+  <!-- 分组 1：常规（明确分区：基础与字号 / 外观与主题 / 账户管理 / 快捷与安装） -->
+  <section class="csec" id="nameSec" data-cgroup="general">
+    <div class="csec-h"><b>账本与字号</b><i>名称显示在顶部，字号全站联动</i></div>
+    <div class="nameRow">
+      <input id="nameIn" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="我的">
+      <span class="nameSuf">账本</span>
+    </div>
+    <p class="csec-tip" id="namePrev">当前名称：「我的账本」</p>
+    <div class="sub-div"></div>
+    <label class="mt">字号大小 <span class="lab-note">默认标准</span></label>
+    <div class="fsize-row" id="fsizeRow" role="group" aria-label="字号大小">
+      <button class="fsbtn" type="button" data-fs="xs">极小</button>
+      <button class="fsbtn" type="button" data-fs="sm">精巧</button>
+      <button class="fsbtn on" type="button" data-fs="md">标准</button>
+      <button class="fsbtn" type="button" data-fs="lg">偏大</button>
+    </div>
+  </section>
+
+  <section class="csec" id="themeSec" data-cgroup="general">
+    <div class="csec-h"><b>主题配色</b><i>六套纸墨风格，挑一个看着舒服的色调</i></div>
+    <div class="accentRow accent-grid" id="accentRow">
+      <button class="swatch on" type="button" data-accent="" aria-pressed="true" aria-label="玫瑰主题"><i style="--sw:#C25A6E"></i><span>玫瑰</span></button>
+      <button class="swatch" type="button" data-accent="#A8813F" aria-pressed="false" aria-label="茶金主题"><i style="--sw:#A8813F"></i><span>茶金</span></button>
+      <button class="swatch" type="button" data-accent="#3E7C8A" aria-pressed="false" aria-label="青蓝主题"><i style="--sw:#3E7C8A"></i><span>青蓝</span></button>
+      <button class="swatch" type="button" data-accent="#4F7B62" aria-pressed="false" aria-label="松绿主题"><i style="--sw:#4F7B62"></i><span>松绿</span></button>
+      <button class="swatch" type="button" data-accent="#7C6394" aria-pressed="false" aria-label="暮紫主题"><i style="--sw:#7C6394"></i><span>暮紫</span></button>
+      <button class="swatch" type="button" data-accent="#5A5F6B" aria-pressed="false" aria-label="墨灰主题"><i style="--sw:#5A5F6B"></i><span>墨灰</span></button>
+    </div>
+    <p class="csec-tip" id="accentTip">当前：玫瑰（淡绯宣纸底 · 温润经典），浅色与深色模式自动适配。</p>
+  </section>
+
+  <section class="csec" id="chSec" data-cgroup="general">
+    <div class="csec-h"><b>账户管理</b><i>未写账户时自动选用默认账户</i></div>
+    <div class="chdef">
+      <div class="chrow"><span>支出</span><div class="chopts" id="defExpRow"></div></div>
+      <div class="chrow"><span>收入</span><div class="chopts" id="defIncRow"></div></div>
+    </div>
+    <p class="csec-tip" id="defChTip">当前：支出默认银行卡，收入默认银行卡。</p>
+    <div class="sub-div"></div>
+    <label class="mt">添加其他记账账户 <span class="lab-note">信用卡、校园卡、零钱通等</span></label>
+    <div class="cch-add">
+      <input id="customChName" type="text" maxlength="8" placeholder="输入账户名，如：信用卡" autocomplete="off">
+      <div class="cch-cols" id="customChCols" aria-label="选择色点">
+        <button type="button" class="ccdot on" data-col="#7C6394" style="--dc:#7C6394" aria-label="暮紫"></button>
+        <button type="button" class="ccdot" data-col="#3E7C8A" style="--dc:#3E7C8A" aria-label="青蓝"></button>
+        <button type="button" class="ccdot" data-col="#A8813F" style="--dc:#A8813F" aria-label="茶金"></button>
+        <button type="button" class="ccdot" data-col="#4F7B62" style="--dc:#4F7B62" aria-label="松绿"></button>
+        <button type="button" class="ccdot" data-col="#5A5F6B" style="--dc:#5A5F6B" aria-label="墨灰"></button>
+      </div>
+      <button class="cch-btn" id="customChAdd" type="button">添加</button>
+    </div>
+    <div class="cch-list" id="customChList"></div>
+  </section>
+
+  <section class="csec" id="shortcutSec" data-cgroup="general">
+    <div class="csec-h"><b>背点快捷记账</b><i>轻敲背面后台落账，全程不跳网页</i></div>
+    <a class="bkbtn sc-icloud-btn" href="https://www.icloud.com/shortcuts/1e160890563c4d71a04bc17d39d468de" target="_blank" rel="noopener noreferrer" style="width:100%;text-decoration:none;margin-bottom:8px">一键获取快捷指令 ↗</a>
+    <div class="bk-btns">
+      <button class="bkbtn ghost" id="copyInboxTokenBtn" type="button">复制专属密钥</button>
+      <button class="bkbtn ghost" id="copyInboxUrlBtn" type="button">复制接口地址</button>
+      <button class="bkbtn ghost" id="resetInboxTokenBtn" type="button" style="flex:0 0 auto;padding:9px 11px">重置</button>
+    </div>
+    <p class="csec-tip" id="inboxTokenTip">先去「数据」页登录云备份账号，就能拿到专属密钥啦。</p>
+    <details class="cfg-adv fold-pill">
+      <summary><span>3 步启用教程</span><em class="fold-tag">展开 ▾</em></summary>
+      <ol class="sc-steps">
+        <li><b>添加指令并复制密钥：</b>先点上方<b>「一键获取快捷指令」</b>添加到手机，再点<b>「复制专属密钥」</b>。</li>
+        <li><b>填入你自己的 2 个密钥：</b>在快捷指令里点开第 4 步<b>「获取 … 内容」</b>右侧的 <code>&gt;</code> 展开请求体（JSON），分别填入：<code>token</code>（粘贴刚复制的专属密钥）和 <code>apiKey</code>（填你自己的 DeepSeek 密钥），其余动作都已配好不用改。</li>
+        <li><b>绑定轻点背面：</b>打开 iPhone <b>设置 → 辅助功能 → 触控 → 轻点背面 → 轻点三下</b>，选中这个快捷指令。以后付完款轻敲背面三下，后台自动截屏识图并弹出简洁通知，不跳 Safari，打开桌面账本自动入账。</li>
+      </ol>
+    </details>
+    <details class="cfg-adv fold-pill">
+      <summary><span>手动搭建或文字记账</span><em class="fold-tag">展开 ▾</em></summary>
+      <ol class="sc-steps">
+        <li><b>手动搭建截图识图（5 个动作）：</b>① <b>截屏</b> → ② <b>调整图像大小</b>（宽 <code>1024</code> × 自动调整高度）→ ③ <b>用 Base64 来编码</b>（点 <code>&gt;</code> 将分行符选为「无」）→ ④ <b>获取 URL 内容</b>（粘贴接口地址，方法选 POST，请求体选 JSON，填 <code>token</code>、<code>image</code>=Base64 编码结果、<code>apiKey</code>）→ ⑤ <b>显示通知</b>（直接选「URL 的内容」即可显示简洁文字）。</li>
+        <li><b>无跳转一句话文字记账（3 个动作）：</b>① <b>请求输入</b>（文本）→ ② <b>获取 URL 内容</b>（POST，JSON 填 <code>token</code> 和 <code>text</code>=提供的输入）→ ③ <b>显示通知</b>（选「URL 的内容」）。</li>
+      </ol>
+    </details>
+    <details class="cfg-adv fold-pill">
+      <summary><span>旧版链接前缀（仅离线使用，会跳转 Safari）</span><em class="fold-tag">展开 ▾</em></summary>
+      <div class="bk-btns" style="margin-top:8px">
+        <button class="bkbtn ghost" id="openShortcutBtn" type="button">打开快捷指令</button>
+        <button class="bkbtn ghost" id="copyShortcutBtn" type="button">复制链接前缀</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="csec" id="installCfgSec" data-cgroup="general" hidden>
+    <div class="csec-h"><b>安装到桌面</b><i>像独立 App 一样全屏打开，断网也能记账</i></div>
+    <button class="bkbtn" id="installCfgBtn" type="button" style="width:100%">安装到桌面</button>
+    <p class="csec-tip" id="installCfgTip">Chrome / Edge 点击可直接唤出系统安装弹窗；iPhone Safari 会展示底部引导。</p>
+  </section>
+
+  <section class="csec cfg-ver-sec" id="verSec" data-cgroup="general">
+    <div class="csec-h"><b>关于与更新</b><i>版本记录、用户协议与隐私政策</i></div>
+    <div class="legal-links">
+      <button class="legal-btn" id="termsBtn" type="button">《用户协议》<span>查看 ›</span></button>
+      <button class="legal-btn" id="privacyBtn" type="button">《隐私政策》<span>查看 ›</span></button>
+    </div>
+    <div class="vwrap" id="vWrap">
+    <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
+      <span class="vver" id="vVer" data-ver="v5.0.0">v5.0.0</span>
+      <span class="vlab">更新记录</span>
+      <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
+    </button>
+    <div class="vpanel-wrap" id="vPanelWrap" aria-hidden="true">
+      <div class="vpanel-inner">
+        <div class="vpanel" id="vPanel">
+          <div class="vp-head">
+            <span>当前 <b id="vCur">v5.0.0</b></span><i id="vCount">更新记录</i>
+          </div>
+          <ul class="vlist" id="vList"></ul>
+          <button class="vmore" id="vMoreBtn" type="button" hidden>
+            <span id="vMoreTxt">展开更多记录</span>
+            <svg class="vmore-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </section>
+
+  <!-- 分组 2：记账（预算 / 周期账单 / 分分捐与笔笔攒合并卡） -->
+  <section class="csec" id="budgetSec" data-cgroup="book" hidden>
+    <div class="csec-h"><b>月度预算</b><i>设一个温和的支出上限</i></div>
+    <div class="bud-r">
+      <label for="budgetIn">每月预算</label>
+      <input id="budgetIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0 表示不设">
+      <span class="don-u">元</span>
+    </div>
+    <div class="optrow">
+      <button class="donsw" id="budgetSw" type="button" role="switch" aria-checked="false" aria-label="预算提醒"><span></span></button>
+      <div class="opt-txt"><b>超支提醒</b><i>用到 80% 温和提示，超额后醒目提醒</i></div>
+    </div>
+    <div class="row2" id="budgetScopeRow">
+      <button class="modelbtn on" type="button" data-bscope="local">仅金额变色</button>
+      <button class="modelbtn" type="button" data-bscope="global">整页柔和提示</button>
+    </div>
+    <p class="csec-tip" id="budgetTip">暂未设置月度预算。填写后，看板与月底预测会自动标出预算进度。</p>
+  </section>
+
+  <section class="csec" id="paydaySec" data-cgroup="book" hidden>
+    <div class="csec-h"><b>发薪日账期</b><i>按你发工资那天起算一个月，预算和日均更贴合实际</i></div>
+    <div class="payday-picks" id="paydayPicks">
+      <button class="fsbtn on" type="button" data-pd="1">1号 (自然月)</button>
+      <button class="fsbtn" type="button" data-pd="5">每月5号</button>
+      <button class="fsbtn" type="button" data-pd="10">每月10号</button>
+      <button class="fsbtn" type="button" data-pd="15">每月15号</button>
+    </div>
+    <div class="bud-r" style="margin-top:8px">
+      <label for="paydayIn">其他日期</label>
+      <input id="paydayIn" type="number" inputmode="numeric" min="1" max="28" step="1" value="1" placeholder="1–28">
+      <span class="don-u">号</span>
+    </div>
+    <div class="payday-demo" id="paydayTip">当前按自然月（每月 1 号到月底）。举例：若每月 15 号发工资，选「每月15号」后，每月 15 号到次月 14 号算一个完整周期。</div>
+  </section>
+
+  <section class="csec" id="billSec" data-cgroup="book" hidden>
+    <div class="csec-h"><b>周期账单</b><i>房租、会员等固定支出，到期提醒并计入月底预测</i></div>
+    <div class="billadd">
+      <input id="billText" type="text" placeholder="每月5号 房租1200银行卡" aria-label="周期账单" autocomplete="off">
+      <button id="billAdd" type="button">添加</button>
+    </div>
+    <p class="csec-tip" id="billTip">示例：「每月5号 房租1200银行卡」。到期只提醒，点确认才会入账。</p>
+    <ul class="billlist" id="billList" aria-label="已保存的周期账单"></ul>
+  </section>
+
+  <section class="csec" id="saveAidSec" data-cgroup="book" hidden>
+    <div class="csec-h"><b>顺手攒与公益</b><i>仅在账本内模拟记录，不会产生真实扣款</i></div>
+    <div class="don-r">
+      <button class="donsw" id="donSw" type="button" role="switch" aria-checked="false" aria-label="分分捐开关"><span></span></button>
+      <label for="donAmt">分分捐 · 每次</label>
+      <input id="donAmt" type="number" inputmode="decimal" min="0.01" max="5" step="0.01" value="0.1" disabled>
+      <span class="don-u">元</span>
+    </div>
+    <p class="csec-tip" id="donTip">微信每日首笔支出顺手记一笔公益。</p>
+    <div class="sub-div"></div>
+    <div class="don-r">
+      <button class="donsw" id="bbzSw" type="button" role="switch" aria-checked="false" aria-label="笔笔攒开关"><span></span></button>
+      <label for="bbzAmt">笔笔攒 · 每次</label>
+      <input id="bbzAmt" type="number" inputmode="decimal" min="0.01" max="20" step="0.01" value="1" disabled>
+      <span class="don-u">元</span>
+    </div>
+    <p class="csec-tip" id="bbzTip">支付宝每笔支出计入冻结金（可随时点冻结标签转回支付宝）。</p>
+  </section>
+
+  <!-- 分组 3：账房 -->
+  <section class="csec" id="aiMainSec" data-cgroup="ai" hidden>
+    <div class="csec-h"><b>DeepSeek 账房</b><i>填好密钥即可对话查账、写月报与截图识票</i></div>
+    <label for="aiKey">DeepSeek 密钥 <span class="lab-note">仅存本机，不上传</span></label>
+    <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的密钥">
+    <label class="mt">选择模型</label>
+    <div class="row2" id="modelRow">
+      <button class="modelbtn modelcard on" type="button" data-model="deepseek-flash"><b>极速版</b><span>日常记账 · Flash</span></button>
+      <button class="modelbtn modelcard" type="button" data-model="deepseek-v4-pro"><b>深度版</b><span>月度复盘 · V4 Pro</span></button>
+    </div>
+    <div class="optrow">
+      <button class="donsw" id="aiFullSw" type="button" role="switch" aria-checked="false" aria-label="深度思考"><span></span></button>
+      <div class="opt-txt">
+        <b>深度思考</b>
+        <i id="aiFullTip">已关闭：日常记账响应更快、更省额度</i>
+      </div>
+    </div>
+    <div class="sub-div"></div>
+    <label class="mt">账房性格 <span class="lab-note">切换对话口吻，不额外费额度</span></label>
+    <div class="persona-row" id="aiPersonaRow" role="group" aria-label="账房性格">
+      <button class="fsbtn on" type="button" data-persona="warm">温润管家</button>
+      <button class="fsbtn" type="button" data-persona="sharp">毒舌损友</button>
+      <button class="fsbtn" type="button" data-persona="calm">冷静精算</button>
+      <button class="fsbtn" type="button" data-persona="cheer">夸夸搭子</button>
+    </div>
+    <label for="aiPersonaCustom" class="mt">自定义人设 <span class="lab-note">选填，留空按上方性格</span></label>
+    <input id="aiPersonaCustom" type="text" maxlength="60" autocomplete="off" placeholder="如：像老朋友一样说话，看到奶茶预算超标就提醒我">
+    <button class="save" id="aiSaveCfg" type="button">保存账房设置</button>
+  </section>
+
+  <section class="csec" id="ruleSec" data-cgroup="ai" hidden>
+    <div class="csec-h"><b>本地识别规则</b><i>自定义关键词归类，优先于内置规则生效</i></div>
+    <div class="rule-add">
+      <input id="ruleKw" type="text" maxlength="12" placeholder="关键词，如：山姆、拼车" autocomplete="off">
+      <select id="ruleCat" aria-label="归属分类"></select>
+      <select id="ruleCh" aria-label="默认账户（可选）"></select>
+      <button class="cch-btn" id="ruleAddBtn" type="button">添加规则</button>
+    </div>
+    <div class="rule-list" id="ruleList"></div>
+    <p class="csec-tip" id="ruleEmpty">暂无自定义规则。添加后，记账提到该词会自动按你的习惯归类。</p>
+  </section>
+
+  <!-- 分组 4：数据（主推账号自动云备份 + 显性可展开本地备份 + 清除数据） -->
+  <section class="csec" id="cloudSec" data-cgroup="data" hidden>
+    <div class="csec-h"><b>云端自动备份 <span class="rec-tag">推荐</span></b><i>登录后每次记账自动加密上传，保留最近 3 份并清理过期旧备份</i></div>
+
+    <!-- 未登录态 -->
+    <div id="cloudAuthBox">
+      <label for="cloudUser">账号 <span class="lab-note">3–32 位字母、数字或邮箱</span></label>
+      <input id="cloudUser" type="text" autocomplete="username" spellcheck="false" placeholder="如：lengshao">
+      <label for="cloudPass" class="mt">密码 <span class="lab-note">至少 6 位，用于本地加密，请牢记</span></label>
+      <input id="cloudPass" type="password" autocomplete="current-password" spellcheck="false" placeholder="输入密码">
+      <div class="bk-btns sync-btns">
+        <button class="bkbtn" id="cloudLoginBtn" type="button">登录并同步</button>
+        <button class="bkbtn ghost" id="cloudRegBtn" type="button">注册新账号</button>
+      </div>
+    </div>
+
+    <!-- 已登录态 -->
+    <div id="cloudLoggedBox" hidden>
+      <div class="cloud-userbar">
+        <div class="cloud-uinfo">
+          <b id="cloudUserName">—</b>
+          <span id="cloudLastSync">已开启自动云备份</span>
+        </div>
+        <button class="cloud-out" id="cloudLogoutBtn" type="button">退出</button>
+      </div>
+      <div class="optrow" style="margin-top:8px">
+        <button class="donsw on" id="cloudAutoSw" type="button" role="switch" aria-checked="true" aria-label="记账后自动云备份"><span></span></button>
+        <div class="opt-txt"><b>每次记账自动云备份</b><i>仅保留最新 3 份，超出自动清理旧备份</i></div>
+      </div>
+      <div class="bk-btns sync-btns">
+        <button class="bkbtn" id="cloudPushBtn" type="button">立即备份</button>
+        <button class="bkbtn ghost" id="cloudRefreshBtn" type="button">刷新云端列表</button>
+      </div>
+      <div class="snap-wrap">
+        <div class="snap-head"><span>云端备份列表（最多保留 3 份）</span></div>
+        <ul class="snap-list" id="cloudSnapList"></ul>
+        <p class="csec-tip" id="cloudSnapEmpty">云端还是空的，随手记一笔或点上面「立即备份」就会自动存好。</p>
+      </div>
+    </div>
+
+    <p class="csec-tip" id="syncStatus">密码仅在本地生成加密密钥，请务必牢记（详情见《隐私政策》）。</p>
+    <details class="cfg-adv fold-pill">
+      <summary><span>高级选项（自定义同步地址）</span><em class="fold-tag">展开 ▾</em></summary>
+      <label for="syncUrl" class="mt">同步地址 <span class="lab-note">默认 /api/sync，一般无需修改</span></label>
+      <input id="syncUrl" type="text" autocomplete="off" spellcheck="false" placeholder="/api/sync">
+    </details>
+  </section>
+
+
+  <section class="csec" id="sharedSec" data-cgroup="data" hidden>
+    <div class="csec-h"><b>双人 / 闺蜜共享账本</b><i>独立加密合账空间，实时算清谁多垫了多少，不影响私房主账本</i></div>
+    <div id="shSetupBox">
+      <label for="shRoomIn">房间名 <span class="lab-note">如：东京之旅、我们的小窝</span></label>
+      <input id="shRoomIn" type="text" maxlength="16" placeholder="输入房间名" autocomplete="off">
+      <label for="shPassIn" class="mt">共享口令 <span class="lab-note">至少 6 位，发给对方一起填即可加入</span></label>
+      <input id="shPassIn" type="password" maxlength="32" placeholder="输入共享口令" autocomplete="off">
+      <label for="shNickIn" class="mt">我的昵称 <span class="lab-note">用于区分每笔是谁付的钱</span></label>
+      <input id="shNickIn" type="text" maxlength="10" placeholder="如：冷少" autocomplete="off">
+      <div class="bk-btns sync-btns">
+        <button class="bkbtn" id="shJoinBtn" type="button">创建 / 加入合账</button>
+      </div>
+    </div>
+    <div id="shJoinedBox" hidden>
+      <div class="cloud-userbar">
+        <div class="cloud-uinfo">
+          <b id="shJoinedName">—</b>
+          <span id="shJoinedMeta">已连接加密共享房间</span>
+        </div>
+        <button class="cloud-out" id="shLeaveBtn" type="button">退出房间</button>
+      </div>
+      <div class="bk-btns sync-btns">
+        <button class="bkbtn" id="shOpenBtn" type="button">进入共享合账</button>
+        <button class="bkbtn ghost" id="shCopyInviteBtn" type="button">复制房间信息</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="csec bksec" id="bkSec" data-cgroup="data" hidden>
+    <div class="csec-h"><b>本地备份与导出</b><i>JSON 完整备份与 Excel 表格导出</i></div>
+    <div class="bk" id="bkCard">
+      <div class="bk-btns">
+        <button class="bkbtn" id="bkJsonOut" type="button">导出 JSON 备份</button>
+        <button class="bkbtn ghost" id="bkJsonIn" type="button">导入 JSON 恢复</button>
+      </div>
+      <div class="bk-btns bk-files">
+        <button class="bkbtn ghost" id="bkCsv" type="button">导出 Excel 表格 (CSV)</button>
+        <input id="bkFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="bk-tip" id="bkTip">推荐使用 JSON 完整备份（包含账目、心愿罐、好物与设置）；CSV 可直接用 Excel 打开。</p>
+      <details class="cfg-adv fold-pill" style="margin-top:10px">
+        <summary><span>旧版文本备份码（兼容迁移）</span><em class="fold-tag">展开 ▾</em></summary>
+        <div class="bk-btns" style="margin-top:8px">
+          <button class="bkbtn ghost" id="bkOut" type="button"><span id="bkOutTxt">复制备份码</span></button>
+          <button class="bkbtn ghost" id="bkIn" type="button"><span>读取备份码</span></button>
+        </div>
+        <textarea id="bkTxt" rows="2" style="margin-top:8px" placeholder="需要迁移旧版备份码时粘贴在此" spellcheck="false" autocomplete="off"></textarea>
+      </details>
+    </div>
+  </section>
+
+  <section class="csec wipe-sec" data-cgroup="data" hidden>
+    <div class="csec-h"><b>清除本机数据</b><i>清空这台设备上的账本、设置与对话</i></div>
+    <button class="wipe-btn" id="wipeBtn" type="button">清除本机数据</button>
+    <p class="csec-tip">清除后无法找回，动手前记得先留一份备份。</p>
+  </section>
+
+</section>
+  <footer class="foot-mark">Created by 冷少 &copy; 2026</footer>
+</div>
+
+<!-- ===== 底部悬浮 iOS 液态玻璃双主视图 Dock ===== -->
+<nav class="app-dock" id="appDock" aria-label="主视图导航">
+  <div class="dock-seg" role="tablist">
+    <button class="dock-btn on" type="button" role="tab" aria-selected="true" data-dock="book">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v12.5H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9 9h6M9 12.5h4"/></svg>
+      <span>记账</span>
+    </button>
+    <button class="dock-btn" type="button" role="tab" aria-selected="false" data-dock="insight">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5h15"/><path d="M7.5 16v-4.5"/><path d="M12 16V8"/><path d="M16.5 16v-6.5"/></svg>
+      <span>洞察</span>
+    </button>
+    <button class="dock-btn" id="dockCfgBtn" type="button" aria-label="打开设置">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.6 8.4h8.2M16.6 8.4h2.8M4.6 15.6h2.6M10.4 15.6h9"/><circle cx="15.1" cy="8.4" r="2.1"/><circle cx="8.9" cy="15.6" r="2.1"/></svg>
+      <span>设置</span>
+    </button>
+  </div>
+  <button class="dock-ai" id="aiFab" type="button" aria-label="打开账房助手">
+    <span class="live"></span>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5h16v11H9l-4 3.2v-3.2H4z"/><path d="M8 10h8M8 13h5"/></svg>
+    <span>账房</span>
+  </button>
+</nav>
+
+<div class="sheet-mask" id="aiMask"></div>
+<aside class="sheet" id="aiDrawer" aria-hidden="true">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <div class="whale" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/></svg></div>
+    <div class="t">
+      <div class="tline"><b>账房</b><span class="modeltag" id="aiModelTag">deepseek-flash</span><span class="ai-status" id="aiStatusPill">本地规则</span></div>
+      <span class="sub">记账、查账或贴图，随口说就行</span>
+    </div>
+    <button class="iconbtn" id="themeBtn" type="button" data-mode="auto" aria-label="主题：跟随系统，点开选择" aria-haspopup="menu" aria-expanded="false" title="主题：跟随系统">
+      <svg class="ico-auto" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="7.2"/><path d="M12 4.8a7.2 7.2 0 0 1 0 14.4Z" fill="currentColor" stroke="none"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6Z"/>
+      </svg>
+      <svg class="ico-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4.2"/><path d="M12 3.2v2.2M12 18.6v2.2M3.2 12h2.2M18.6 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6"/>
+      </svg>
+    </button>
+    <button class="iconbtn" id="aiClear" type="button" aria-label="清空对话">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5.2 7.3h13.6"/><path d="M9.5 7.3V5.7c0-.5.4-.9.9-.9h3.2c.5 0 .9.4.9.9v1.6"/>
+        <path d="M7.6 7.3l.8 10.7c.05.66.6 1.16 1.26 1.16h4.68c.66 0 1.21-.5 1.26-1.16l.8-10.7"/>
+        <path d="M10.4 10.6v5.6M13.6 10.6v5.6"/>
+      </svg>
+    </button>
+    <div class="themepop" id="themePop" role="menu" aria-label="主题">
+      <button type="button" role="menuitemradio" data-mode="auto" aria-checked="false"><span>跟随系统</span><i id="themeSysHint">系统浅色</i></button>
+      <button type="button" role="menuitemradio" data-mode="light" aria-checked="false"><span>浅色</span></button>
+      <button type="button" role="menuitemradio" data-mode="dark" aria-checked="false"><span>深色</span></button>
+    </div>
+  </div>
+
+  <div class="aiguide" id="aiGuideCard" hidden>
+    <div class="aiguide-h">
+      <b>还没填 DeepSeek 密钥 · 目前用本机规则记账</b>
+      <button class="aiguide-x" id="aiGuideClose" type="button" aria-label="关闭提示">×</button>
+    </div>
+    <p>填好密钥就能对话查账、写月报和截图识账。去 DeepSeek 开放平台充几块钱就能用很久，密钥只留在你的设备里。</p>
+    <div class="aiguide-act">
+      <a class="aiguide-link" href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer">前往 DeepSeek 开放平台 ↗</a>
+      <button class="aiguide-go" id="aiGuideGoCfg" type="button">去填密钥</button>
+    </div>
+  </div>
+  <div class="msgs" id="aiMsgs"></div>
+  <div class="quick" id="aiQuick"></div>
+  <div class="aiinput">
+    <button class="ai-imgbtn" id="aiImgBtn" type="button" title="上传支付截图或小票识图入账" aria-label="识图入账">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8.5A2.5 2.5 0 0 1 7 6h1.8l1.2-1.8h4L15.2 6H17a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 17 19H7a2.5 2.5 0 0 1-2.5-2.5v-8Z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+      <span>识图</span>
+    </button>
+    <div class="ibox"><input id="aiInput" type="text" placeholder="想记一笔、改账还是问问花了多少？" autocomplete="off"></div>
+    <button id="aiSend" type="button">发送</button>
+  </div>
+</aside>
+
+
+
+<!-- 独立居中恢复确认弹窗（云端备份与本地备份共用，不再藏在折叠框内） -->
+<div class="wipe-modal" id="restoreModal" aria-hidden="true">
+  <div class="wipe-card" role="dialog" aria-modal="true" aria-labelledby="restoreTitle">
+    <div class="modal-head">
+      <span class="modal-ico" aria-hidden="true">↺</span>
+      <div><b id="restoreTitle">确认恢复这份备份？</b><span class="modal-sub" id="restoreSub">将覆盖当前本机账目</span></div>
+    </div>
+    <p id="bkCfmTxt"></p>
+    <div class="wipe-actions">
+      <button class="wipe-cancel" id="bkNo" type="button">先不覆盖</button>
+      <button class="bkbtn" id="bkYes" type="button">确认覆盖恢复</button>
+    </div>
+  </div>
+</div>
+
+<div class="wipe-modal" id="wipeModal" aria-hidden="true">
+  <div class="wipe-card" role="dialog" aria-modal="true" aria-labelledby="wipeTitle">
+    <div class="modal-head">
+      <span class="modal-ico warn" aria-hidden="true">!</span>
+      <div><b id="wipeTitle">要清空这台设备上的账本吗？</b><span class="modal-sub">此操作无法撤回</span></div>
+    </div>
+    <p>本机保存的账目、偏好、模板与账房对话都会一并清空。如果还想留底，请先取消并导出备份。</p>
+    <div class="wipe-actions">
+      <button class="wipe-cancel" id="wipeNo" type="button">先留着</button>
+      <button class="wipe-yes" id="wipeYes" type="button">确认清空</button>
+    </div>
+  </div>
+</div>
+
+<div class="wipe-modal scan-modal" id="scanModal" aria-hidden="true">
+  <div class="wipe-card scan-card" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+    <div class="modal-head">
+      <span class="modal-ico" aria-hidden="true">✦</span>
+      <div><b id="scanTitle">确认识别到的账目</b><span class="modal-sub">可直接修改文字，勾选后一键入账</span></div>
+    </div>
+    <div id="scanBody"></div>
+    <div class="wipe-actions">
+      <button class="wipe-cancel" id="scanCancel" type="button">取消</button>
+      <button class="bkbtn" id="scanConfirm" type="button" disabled>记入账本</button>
+    </div>
+  </div>
+</div>
+
+<div class="wipe-modal" id="bbzModal" aria-hidden="true">
+  <div class="wipe-card" role="dialog" aria-modal="true" aria-labelledby="bbzTitle">
+    <div class="modal-head">
+      <span class="modal-ico" aria-hidden="true">¥</span>
+      <div><b id="bbzTitle">笔笔攒转入支付宝</b><span class="modal-sub" id="bbzSub">当前冻结 ¥0</span></div>
+    </div>
+    <p>转出后将从冻结余额扣减并回到支付宝可用余额，不计入本月收入。</p>
+    <div class="bbz-in-row">
+      <label for="bbzRelAmt">转出金额</label>
+      <input id="bbzRelAmt" type="number" inputmode="decimal" min="0.01" step="0.01">
+      <button type="button" class="bbz-all" id="bbzAllBtn">全部</button>
+    </div>
+    <div class="wipe-actions">
+      <button class="wipe-cancel" id="bbzCancel" type="button">取消</button>
+      <button class="bkbtn" id="bbzConfirm" type="button">转入支付宝</button>
+    </div>
+  </div>
+</div>
+
+<div class="ios-tip" id="iosInstallTip" hidden role="dialog" aria-label="添加到桌面引导">
+  <div class="ios-tip-card">
+    <div class="ios-tip-h">
+      <b id="iosTipTitle">添加到主屏幕</b>
+      <button type="button" class="ios-tip-x" id="iosTipClose" aria-label="关闭">×</button>
+    </div>
+    <p id="iosTipBody">1. 点 Safari 底部工具栏的 <b>分享</b> 或菜单按钮<br>2. 选择 <b>「添加到主屏幕」</b> 即可独立全屏使用</p>
+  </div>
+  <span class="ios-tip-arrow" id="iosTipArrow" aria-hidden="true"></span>
+</div>
+
+
+
+<!-- ===== 完整手动改账弹窗 ===== -->
+<div class="wipe-modal edit-modal" id="editModal" role="dialog" aria-modal="true" aria-label="编辑账目" aria-hidden="true">
+  <div class="scan-card edit-card">
+    <div class="scan-h">
+      <b>编辑账目</b>
+      <button class="scan-x" id="editClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="edit-body">
+      <div class="edit-type-row" id="editTypeRow">
+        <button class="fsbtn on" type="button" data-etype="exp">支出</button>
+        <button class="fsbtn" type="button" data-etype="inc">收入</button>
+      </div>
+      <div class="edit-grid">
+        <label class="edit-field"><span>金额 (¥)</span><input id="editAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00"></label>
+        <label class="edit-field"><span>日期</span><input id="editDate" type="date"></label>
+      </div>
+      <label class="edit-field"><span>备注 / 品名</span><input id="editNote" type="text" maxlength="24" placeholder="如：阿念糯米饭"></label>
+      <div class="edit-grid">
+        <label class="edit-field"><span>分类</span><select id="editCat"></select></label>
+        <label class="edit-field"><span>账户</span><select id="editCh"></select></label>
+      </div>
+      <label class="edit-field"><span>场景标签（选填，空格分隔）</span><input id="editTags" type="text" maxlength="40" placeholder="如：#东京 #旅行"></label>
+      <div class="optrow edit-asset-row" id="editAssetRow">
+        <button class="donsw" id="editAssetSw" type="button" role="switch" aria-checked="false" aria-label="计入在用好物"><span></span></button>
+        <div class="opt-txt"><b>计入「在用好物」</b><i>在洞察页按使用天数自动计算日均成本</i></div>
+      </div>
+    </div>
+    <div class="scan-f edit-foot">
+      <button class="bkbtn ghost edit-del" id="editDelBtn" type="button">删除</button>
+      <button class="scan-ok" id="editSaveBtn" type="button">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 用户协议与隐私政策弹窗 ===== -->
+
+<!-- ===== 首次使用协议与隐私同意弹窗 ===== -->
+<div class="wipe-modal consent-modal" id="consentModal" role="dialog" aria-modal="true" aria-label="欢迎使用私房账本" aria-hidden="true">
+  <div class="scan-card consent-card">
+    <div class="consent-head">
+      <b>欢迎使用私房账本</b>
+      <p>一款本地优先、轻巧精致的个人手账工具。开始前，请先阅读并确认以下条款：</p>
+    </div>
+    <ul class="consent-pts">
+      <li>账本数据默认仅保存在你的当前设备中，不涉及任何真实银行或支付扣款。</li>
+      <li>云端自动备份采用端到端加密，密码仅在本地使用，请务必自行牢记。</li>
+      <li>AI 对话与识图仅在你主动填入 DeepSeek 密钥时启用。</li>
+    </ul>
+    <label class="consent-check">
+      <input id="consentCk" type="checkbox">
+      <span>我已阅读并同意 <button type="button" class="inline-link" id="consentTermsLink">《用户协议》</button> 和 <button type="button" class="inline-link" id="consentPrivacyLink">《隐私政策》</button></span>
+    </label>
+    <button class="scan-ok consent-go" id="consentGoBtn" type="button" disabled>同意并进入账本</button>
+  </div>
+</div>
+
+<div class="wipe-modal legal-modal" id="legalModal" role="dialog" aria-modal="true" aria-label="法律与隐私条款" aria-hidden="true">
+  <div class="scan-card legal-card">
+    <div class="scan-h">
+      <b id="legalTitle">用户协议</b>
+      <button class="scan-x" id="legalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="legal-body" id="legalBody"></div>
+    <div class="scan-f">
+      <button class="scan-ok" id="legalOkBtn" type="button">我已知晓</button>
+    </div>
+  </div>
+</div>
+
+<div class="wipe-modal scan-modal poster-modal" id="posterModal" role="dialog" aria-modal="true" aria-label="手账长图" aria-hidden="true">
+  <div class="scan-card poster-card">
+    <div class="scan-h">
+      <b>本地手账长图</b>
+      <div class="poster-tabs">
+        <button class="ptab on" type="button" data-pmode="month">本月</button>
+        <button class="ptab" type="button" data-pmode="year">年度</button>
+      </div>
+      <button class="scan-x" id="posterClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="poster-preview">
+      <img id="posterImg" alt="本地手账长图预览">
+      <canvas id="posterCanvas" hidden></canvas>
+    </div>
+    <div class="scan-f">
+      <span class="poster-hint">iPhone 也可直接长按图片存相册</span>
+      <button class="scan-ok" id="posterSaveBtn" type="button">保存图片</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
+
+<script defer src="assets/v5.0.0/lib/catalog.js"></script>
+<script defer src="assets/v5.0.0/lib/parse.js"></script>
+<script defer src="assets/v5.0.0/lib/calc.js"></script>
+<script defer src="assets/v5.0.0/lib/theme.js"></script>
+<script defer src="assets/v5.0.0/lib/features.js"></script>
+<script defer src="assets/v5.0.0/app.js"></script>
+<script>
+/* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
+(function(){
+  var shown=false;
+  function ready(){ return document.body && document.body.getAttribute('data-ready')==='1'; }
+  function show(){
+    if(shown||ready()) return;
+    if(document.getElementById('bootFail')) return;
+    shown=true;
+    var d=document.createElement('div');
+    d.id='bootFail';
+    d.innerHTML='<div class="bf-card"><b>页面加载失败</b>'
+      +'<p>账本数据仍保存在本机。请先点「重新加载」；如果仍无法打开，再点「清除缓存并重试」，只会清除页面缓存，不会删除账本内容。</p>'
+      +'<div class="bf-actions"><button type="button" id="bfRetry">重新加载</button>'
+      +'<button type="button" id="bfFix">清除缓存并重试</button></div></div>';
+    document.body.appendChild(d);
+    /* 如果只是慢，兜底面板出现后页面又自己活了，就自动撤掉，不打扰 */
+    var iv=setInterval(function(){
+      if(!ready()) return;
+      clearInterval(iv);
+      var el=document.getElementById('bootFail');
+      if(el&&el.parentNode) el.parentNode.removeChild(el);
+      shown=false;
+    },700);
+    document.getElementById('bfRetry').onclick=function(){ location.reload(); };
+    document.getElementById('bfFix').onclick=function(){
+      var b=this; b.disabled=true; b.textContent='正在清理…';
+      var go=function(){ location.reload(); };
+      var done=false, finish=function(){ if(done) return; done=true; go(); };
+      try{
+        var tasks=[];
+        if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
+          tasks.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+            return Promise.all(rs.map(function(r){ return r.unregister(); }));
+          }).catch(function(){}));
+        }
+        if(window.caches&&caches.keys){
+          tasks.push(caches.keys().then(function(ks){
+            return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+          }).catch(function(){}));
+        }
+        Promise.all(tasks).then(finish, finish);
+      }catch(e){}
+      setTimeout(finish,1500);
+    };
+  }
+  window.__ledgerReady=function(){};
+  window.addEventListener('unhandledrejection',function(){ setTimeout(show,300); });
+  window.addEventListener('error',function(ev){
+    if(ev&&ev.target&&ev.target!==window&&ev.target.tagName) return; /* 字体、图片加载失败不算 */
+    setTimeout(show,150);
+  },true);
+  setTimeout(show,8000);
+})();
+</script>
+</body>
+</html>
