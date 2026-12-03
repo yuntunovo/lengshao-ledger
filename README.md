@@ -40,8 +40,8 @@
 2. 打开 Cloudflare Dashboard → **Workers & Pages** → **Create application** → **Pages** → **Upload assets**。
 3. 项目名随便取，例如 `my-ledger`；把解压后的**整个文件夹**拖进上传框（里面应能看到 `index.html`、`_worker.js`、`_routes.json`、`_headers`），点 **Deploy site**。
 4. 第一次部署完成后，先打开 `https://<项目名>.pages.dev`，确认静态页面能正常打开。
-5. 创建 KV：左侧 **Workers & Pages → KV → Create namespace**，名字例如 `ledger-kv`。
-6. 绑定 KV：回到你的 Pages 项目 → **Settings → Functions → KV namespace bindings → Add**。
+5. 创建 KV：左侧 **Workers & Pages → KV → Create namespace**（新版界面也可能在 **Storage & Databases → KV**），名字例如 `ledger-kv`。
+6. 绑定 KV：回到你的 Pages 项目 → **Settings → Functions → KV namespace bindings → Add**（新版界面也可能写作 **Settings → Bindings**）。
    - **Variable name** 必须填 `LEDGER_KV`（大小写一致）。
    - **KV namespace** 选择刚创建的 `ledger-kv`。
    - 保存。
@@ -94,18 +94,20 @@ python3 -m http.server 8080
 
 ## 部署后自检
 
-把 `<你的域名>` 换成 `https://<项目名>.pages.dev` 或你的自定义域名：
+把 `YOUR-PROJECT` 换成你的 Pages 项目名；如果绑定了自定义域名，把 `DOMAIN` 换成完整地址：
 
 ```bash
+DOMAIN="https://YOUR-PROJECT.pages.dev"
+
 # 1) 检查 Worker 和 KV 是否都生效
-curl -i https://<你的域名>/api/sync
+curl -i "$DOMAIN/api/sync"
 
 # 预期：HTTP 400，JSON 里是 {"error":"INVALID_VAULT"}
 # 如果返回 503 / KV_NOT_BOUND：LEDGER_KV 没绑定或没有重新部署
 # 如果返回首页 HTML 或 404：_worker.js / _routes.json 没上传到根目录
 
 # 2) 检查快捷指令收件箱路由
-curl -i -X POST https://<你的域名>/api/inbox \
+curl -i -X POST "$DOMAIN/api/inbox" \
   -H 'Content-Type: application/json' -d '{}'
 
 # 预期：HTTP 401，提示还没填专属密钥（token）
@@ -124,6 +126,7 @@ curl -i -X POST https://<你的域名>/api/inbox \
 
 - **应用名**：改 `manifest.webmanifest` 的 `name` / `short_name`，以及 `index.html` 的标题和启动页文案。
 - **图标**：替换 `icon.svg`、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`。
+- **字体**：`index.html` 默认从 `miaoda.feishu.cn` / `sf3-scmcdn-cn.feishucdn.com` 加载 Plus Jakarta Sans 和 Quicksand。要完全自托管，把字体文件放进仓库、改掉字体引用，并同步收紧 `_headers` 里的 CSP `font-src` / `style-src`。
 - **页脚署名/示例昵称**：在 `index.html` 里搜索「Created by」和示例占位文字即可替换。
 - **分享兜底地址**：`assets/v5.0.0/lib/features.js` 里有两处 `https://lengshao-ledger.pages.dev/`，是 `file://` 打开时的分享兜底；部署到自己的域名后建议改成你的域名。
 - **升级版本**：不要直接覆盖 `assets/v5.0.0/` 里的同名文件。`_headers` 对 `/assets/*` 设置了一年 `immutable` 缓存，正确做法是新建 `assets/v5.0.1/` 并同步修改 `index.html` 和 `sw.js` 的缓存版本。
