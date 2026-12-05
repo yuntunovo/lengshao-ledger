@@ -186,7 +186,6 @@ if(!state.donFrom) state.donFrom=ymd(today());
 if(!state.bbz||typeof state.bbz!=='object') state.bbz={};
 if(!state.bbzFrom) state.bbzFrom=ymd(today());
 if(!Array.isArray(state.bbzOut)) state.bbzOut=[];
-if(!Array.isArray(state.bbzManual)) state.bbzManual=[];
 
 var _adjMemo={}, _bbzMemo={};
 function _clearMemo(){_adjMemo={};_bbzMemo={};}
@@ -1004,7 +1003,7 @@ function renderWallet(){
     }else{
       amt='<button class="wamt'+(v<0?' neg':'')+'" type="button" data-wamt="'+ch.id+'">'+(v<0?'−¥':'¥')+money(v)+'</button>';
     }
-    var ftag=(ch.id==='alipay')?(frozen>0?'<button type="button" class="fzTag fzBtn" data-bbz-release="1" title="管理笔笔攒：存入、删除或转回支付宝">笔笔攒 ¥'+money(frozen)+' · 转出/管理</button>':'<button type="button" class="fzTag fzBtn" data-bbz-release="1" title="单独存入或管理笔笔攒记录">笔笔攒 · 存取</button>'):'';
+    var ftag=(ch.id==='alipay'&&frozen>0)?'<button type="button" class="fzTag fzBtn" data-bbz-release="1" title="点此将冻结金额转回支付宝">冻结 ¥'+money(frozen)+' · 转入支付宝</button>':'';
     var fsub=(ch.id==='alipay'&&frozen>0)?'<div class="wsub">笔笔攒 · 冻结余额（点上方标签可转回支付宝）</div>':'';
     html+='<li class="wrow"><div class="wtop">'
       +'<span class="wd" style="background:'+ch.color+'"></span>'
@@ -1076,23 +1075,11 @@ function topSubOf(s,pid){
 }
 function emotionSum(s){return round2((s.byCat['takeout']||0)+(s.byCat['milktea']||0)+(s.byCat['express']||0));}
 
-function lifeEq(amt){
-  var a=Math.abs(Number(amt)||0);
-  if(a<10) return '一碗热乎豆浆加包子';
-  if(a<22) return '一杯刚出炉的奶茶';
-  if(a<45) return Math.max(1,Math.round(a/16))+' 杯奶茶（或 '+Math.max(1,Math.round(a/20))+' 顿简餐）';
-  if(a<95) return Math.max(1,Math.round(a/45))+' 张电影票（或 '+Math.max(2,Math.round(a/18))+' 杯咖啡）';
-  if(a<220) return Math.max(1,Math.round(a/75))+' 顿像样的小馆子聚餐';
-  if(a<520) return Math.max(2,Math.round(a/120))+' 顿热气腾腾的火锅';
-  if(a<1200) return '一趟周末周边短途高铁游';
-  if(a<3000) return Math.max(1,Math.round(a/900))+' 趟小长假周边旅行';
-  return Math.max(30,Math.round(a/35))+' 天的日常三餐饭钱';
-}
 function renderTruth(){
   var s=stats(viewM), out=[], b=balancesThrough(viewM), idx=debtIndex();
   if(!s.items.length){
-    out.push('这个月账本还是崭新的一页，记下第一笔，花钱节奏就会慢慢显形。');
-    out.push(s.isNow?'当前可支配结余 <b>'+sgn(s.closing)+'</b>，后面 '+s.daysLeft+' 天从容开局就好。':'这个月没有留下记录，月报先空着一页。');
+    out.push('本月暂无记录。记一笔后，这里会显示收支洞察。');
+    out.push(s.isNow?'当前结余 <b>'+sgn(s.closing)+'</b>，剩余 '+s.daysLeft+' 天可支配。':'该月没有记录，月报暂无数据。');
     truthEl.innerHTML=out.map(function(t){return '<li>'+t+'</li>';}).join(''); return;
   }
   var avail=s.isNow?round2(s.closing-(state.mustSave||0)):s.closing;
@@ -1100,17 +1087,14 @@ function renderTruth(){
   /* 1 每天还能花多少 */
   if(s.isNow){
     var daily=s.daysLeft>0?avail/s.daysLeft:avail;
-    if(avail<0) out.push('<b>可用余额已透支 ¥'+money(avail)+'</b>，四个钱袋加起来见底了，这几天先切到「极简模式」，守住三餐和通勤就好。');
-    else if(daily<15) out.push('剩下 '+s.daysLeft+' 天日均可用 <b>¥'+money(daily)+'</b>，差不多是一碗素面配豆浆的额度，先紧着温饱和交通花。');
-    else if(daily<35) out.push('剩下 '+s.daysLeft+' 天日均可用 <b>¥'+money(daily)+'</b>，够踏踏实实吃好三餐，临时种草和奶茶先丢进冷静期晾两天。');
-    else if(daily<80) out.push('剩下 '+s.daysLeft+' 天日均可用 <b>¥'+money(daily)+'</b>，三餐通勤挺从容，偶尔犒劳自己一杯拿铁或小点心也没压力。');
-    else out.push('剩下 '+s.daysLeft+' 天日均可用 <b>¥'+money(daily)+'</b>，手头宽裕得很，顺手往笔笔攒或心愿罐里留点底气也不错。');
+    if(avail<0) out.push('<b>可用余额已透支 ¥'+money(avail)+'</b>，四个账户余额合计为负。');
+    else if(daily<12) out.push('日均可用 <b>¥'+money(daily)+'</b>，建议优先保障餐饮、交通等必要支出。');
+    else if(daily<30) out.push('日均可用 <b>¥'+money(daily)+'</b>，接近日常必要开支，建议暂缓非必要消费。');
+    else out.push('日均可用 <b>¥'+money(daily)+'</b>，当前仍有调整空间，建议保持记录。');
   }else{
-    var diffM=round2(s.closing-s.opening);
-    if(s.closing<0) out.push('这个月收尾时余额 <b>−¥'+money(s.closing)+'</b>，提前借用了下个月的口粮，下月开头记得收一收节奏。');
-    else if(s.income>0&&s.closing/s.income<0.2) out.push('本月进账 ¥'+money(s.income)+'，最后留下 <b>¥'+money(s.closing)+'</b>，大部分钱都跑出门兜风了。');
-    else if(diffM>=0) out.push('本月结余 <b>¥'+money(s.closing)+'</b>，比月初多攒下 ¥'+money(diffM)+'，相当于多出'+lifeEq(diffM)+'的底气。');
-    else out.push('本月结余 <b>¥'+money(s.closing)+'</b>，比月初少了 ¥'+money(-diffM)+'，相当于多走掉了'+lifeEq(-diffM)+'。');
+    if(s.closing<0) out.push('该月月末余额为负，<b>−¥'+money(s.closing)+'</b>，已占用下月资金。');
+    else if(s.income>0&&s.closing/s.income<0.2) out.push('本月收入 ¥'+money(s.income)+'，月末结余 <b>¥'+money(s.closing)+'</b>，支出占比较高。');
+    else out.push('该月结余 <b>¥'+money(s.closing)+'</b>，较期初'+(s.closing>=s.opening?'增加':'减少')+' ¥'+money(Math.abs(s.closing-s.opening))+'。');
   }
 
   /* 2 冲动点名（每轮必有一条） */
@@ -1118,9 +1102,8 @@ function renderTruth(){
   if(ti){
     var c=CATALL[ti.cat]||{}, nm=(c.pname?c.pname+'·'+c.name:(c.name||''));
     var bf=avgBreakfast(s);
-    if(ti.amount>=25&&bf>0) out.push('本月最显眼的一笔是<b>「'+nm+' ¥'+money(ti.amount)+'」</b>，顶得上 <b>'+Math.round(ti.amount/bf*10)/10+' 顿早餐</b>，买完开心就值，要是有点犹豫下次先晾进冷静期。');
-    else if(ti.amount>=15) out.push('本月最大的一笔花销是<b>「'+nm+' ¥'+money(ti.amount)+'」</b>，差不多是'+lifeEq(ti.amount)+'，回头看看是不是买到了心头好。');
-    else out.push('本月单笔最高才 <b>「'+nm+' ¥'+money(ti.amount)+'」</b>，花得相当克制，钱包表示很安心。');
+    if(ti.amount>=25&&bf>0) out.push('本月较大的一笔支出是<b>「'+nm+' ¥'+money(ti.amount)+'」</b>，约等于 '+Math.round(ti.amount/bf*10)/10+' 顿早餐。');
+    else out.push('本月较大的一笔支出是<b>「'+nm+' ¥'+money(ti.amount)+'」</b>，建议复核这笔消费的必要性。');
   }
 
   /* 3 钱压在哪一类 */
@@ -1132,23 +1115,21 @@ function renderTruth(){
   if(topP&&s.spent>0){
     var tp=Math.round(topP.v/s.spent*100), tsub=topSubOf(s,topP.id), rest=round2(s.spent-topP.v);
     if(topP.id==='home'&&tsub&&tsub.name==='房租')
-      out.push('房租 <b>¥'+money(topP.v)+'</b> 占了 '+tp+'%，这是遮风挡雨的硬底盘；真正能省出花样的空间在剩下的 ¥'+money(rest)+' 里。');
-    else if(topP.id==='food'&&tp>=35)
-      out.push('本月 <b>¥'+money(topP.v)+'（'+tp+'%）</b>都喂给了胃'+(tsub?'，头号功臣是「'+tsub.name+'」':'')+'，吃得开心很值得，偶尔自己开火也能省出一杯奶茶钱。');
-    else if(tp>=45) out.push('近一半花销（'+tp+'%，<b>¥'+money(topP.v)+'</b>）都聚在<b>'+topP.name+'</b>，相当于'+lifeEq(topP.v)+(tsub?'，其中「'+tsub.name+'」最抢戏':'')+'。');
-    else if(tp>=32) out.push('<b>'+topP.name+'</b>领跑本月支出（占 '+tp+'%，¥'+money(topP.v)+'）'+(tsub?'，大头落在「'+tsub.name+'」':'')+'。');
+      out.push('房租 <b>¥'+money(topP.v)+'</b>，占 '+tp+'%，属于固定成本；可调整空间主要在剩余 ¥'+money(rest)+'。');
+    else if(tp>=45) out.push('<b>'+topP.name+'</b>支出 ¥'+money(topP.v)+'，占 '+tp+'%'+(tsub?'，其中最大的一笔在'+tsub.name:'')+'。');
+    else if(tp>=32) out.push('<b>'+topP.name+'</b>占本月支出的 '+tp+'%'+(tsub?'，主要是'+tsub.name:'')+'。');
   }
 
   /* 5 本月要存那笔有没有守住 */
   if(s.isNow&&state.mustSave>0&&avail<0)
-    out.push('本月想存的 <b>¥'+money(state.mustSave)+'</b> 眼下还没守住，后面几天能省一点是一点，慢慢把缺口补回来。');
+    out.push('本月储蓄目标 ¥'+money(state.mustSave)+' 未达成，可用余额已为负。');
 
   /* 6 哪个钱袋要见底 */
   if(s.isNow){
     CH.forEach(function(c){
       var v=b[c.id]||0;
       var used=s.items.some(function(it){return it.type==='exp'&&it.ch===c.id;});
-      if(used&&v>=0&&v<15) out.push(c.name+'里只剩 <b>¥'+money(v)+'</b>，连一顿热乎简餐都快不够付了，出门前记得换个钱袋或补点余粮。');
+      if(used&&v>=0&&v<15) out.push(c.name+'余额仅剩 <b>¥'+money(v)+'</b>，建议更换支付账户或补充余额。');
     });
   }
 
@@ -1158,8 +1139,8 @@ function renderTruth(){
     if(idx[p].owe>0.005) oweTotal+=idx[p].owe;
     if(idx[p].recv>0.005) recvTotal+=idx[p].recv;
   });
-  if(oweTotal>0) out.push('眼下还有 <b>¥'+money(oweTotal)+'</b> 待还借款，相当于'+lifeEq(oweTotal)+'，别和日常零花钱混在一起花掉了。');
-  else if(recvTotal>0) out.push('外面还漂着 <b>¥'+money(recvTotal)+'</b> 应收款，收回来了就能多出'+lifeEq(recvTotal)+'的小金库。');
+  if(oweTotal>0) out.push('当前借款余额 <b>¥'+money(oweTotal)+'</b>，建议与日常可用资金分开管理。');
+  else if(recvTotal>0) out.push('应收合计 <b>¥'+money(recvTotal)+'</b>，可关注回款进度。');
 
   truthEl.innerHTML=out.slice(0,5).map(function(t){return '<li>'+t+'</li>';}).join('');
 }
@@ -1278,35 +1259,34 @@ function renderReport(){
 
   var says=[];
   if(!s.items.length){
-    says.push('这个月还没落笔，等记满一阵子，月报就能把钱的去向画成一张清晰地图。');
-    says.push('哪怕只是一杯豆浆、一趟地铁，随手记下来也能帮自己摸清生活底色。');
+    says.push('本月没有记账记录，暂无法生成支出分析。');
+    says.push('建议先完整记录一个月，再评估消费结构。');
   }else{
     var pb=byParent(s), topP=null;
     CAT_TREE.forEach(function(pp){var v=pb[pp.id]||0; if(v>0&&(!topP||v>topP.v)) topP={id:pp.id,name:pp.name,v:v};});
     if(topP){
       var tsub=topSubOf(s,topP.id), tp=s.spent>0?Math.round(topP.v/s.spent*100):0;
-      says.push('本月头号花销落在「<b>'+topP.name+'</b>」，花了 ¥'+money(topP.v)+'（占 '+tp+'%），相当于'+lifeEq(topP.v)+(tsub?'，其中「'+tsub.name+'」贡献最大':'')+'。');
+      says.push('本月最大支出类别是「<b>'+topP.name+'</b>」，¥'+money(topP.v)+'，占 '+tp+'%'+(tsub?'，其中最多的是'+tsub.name:'')+'。');
     }
     var ti=topImpulse(s);
     if(ti){
       var c=CATALL[ti.cat]||{}, nm=(c.pname?c.pname+'·'+c.name:c.name);
-      var yr=round2(ti.amount*52);
-      says.push('单笔最重的是「<b>'+nm+' ¥'+money(ti.amount)+'</b>」，如果每周都来这么一回，一年就是 <b>¥'+money(yr)+'</b>，够换'+lifeEq(yr)+'。');
+      says.push('本月最大单笔支出是「<b>'+nm+' ¥'+money(ti.amount)+'</b>」，按同样频率估算，一年约 <b>¥'+money(round2(ti.amount*52))+'</b>。');
     }
-    if(topP&&topP.id==='home'&&topP.v/s.spent>=0.4) says.push('房租吃掉了大头，这是安稳落脚的固定成本；真正能省出惊喜的，在其余日常开销里。');
-    else if(topP&&topP.v/s.spent>=0.5) says.push('超过一半的钱都流向了同一个篮子，不妨翻翻明细，看看有没有能悄悄瘦身的小习惯。');
+    if(topP&&topP.id==='home'&&topP.v/s.spent>=0.4) says.push('房租占支出较大比例，属于固定成本；可优化空间主要在剩余支出。');
+    else if(topP&&topP.v/s.spent>=0.5) says.push('超过一半的支出集中在单一类别，建议检查是否存在可调整项目。');
     var ps=stats(prevMonth(viewM));
     if(ps.spent>=150&&s.spent>0){
       var dv=round2(s.spent-ps.spent), dp=Math.round(Math.abs(dv)/ps.spent*100);
-      if(dv>=50&&dp>=22) says.push('比上月多花了 <b>¥'+money(dv)+'</b>（+'+dp+'%），多出'+lifeEq(dv)+'，这阵子手头有点放飞哦。');
-      else if(dv<=-40&&dp>=18) says.push('比上月少花了 <b>¥'+money(-dv)+'</b>（−'+dp+'%），稳稳省下'+lifeEq(-dv)+'，这个克制节奏很赞。');
+      if(dv>=50&&dp>=22) says.push('支出较上月增加 ¥'+money(dv)+'（+'+dp+'%），收入未同步增长。');
+      else if(dv<=-40&&dp>=18) says.push('支出较上月减少 ¥'+money(-dv)+'（−'+dp+'%），该趋势值得保持。');
     }
     var emo=emotionSum(s), emoPct=s.spent>0?emo/s.spent*100:0;
-    if(emoPct>=45) says.push('外卖、奶茶、快递这些「小确幸」占了 <b>'+Math.round(emoPct)+'%</b>，情绪被哄开心了，钱包也该歇口气啦。');
-    else if(emoPct>=25) says.push('小确幸类花销占了 <b>'+Math.round(emoPct)+'%</b>，下次顺手下单前深呼吸三秒，问问自己是真需要还是嘴馋手痒。');
-    else if(s.spent>0&&says.length<3) says.push('小确幸类花销只占 <b>'+Math.round(emoPct)+'%</b>，消费稳得像老司机，很少被情绪带着跑。');
-    if(s.closing<0) says.push('月末余额跌成负数，已经提前动用了下个月的口粮，下月开局记得收一收。');
-    else if(s.income===0&&s.spent>0) says.push('这个月还没进账，花的都是之前攒下的家底，记得留意余额水位。');
+    if(emoPct>=45) says.push('非必要支出占 '+Math.round(emoPct)+'%，建议单独设置预算并逐笔复核。');
+    else if(emoPct>=25) says.push('非必要支出占 '+Math.round(emoPct)+'%，建议在消费前区分需求与情绪。');
+    else if(s.spent>0&&says.length<3) says.push('非必要支出占 '+Math.round(emoPct)+'%，整体支出结构较稳。');
+    if(s.closing<0) says.push('月末结余为负，当前支出已占用下月资金。');
+    else if(s.income===0&&s.spent>0) says.push('本月无收入记录，支出全部来自既有余额。');
   }
   $('rSays').innerHTML=says.slice(0,4).map(function(t){return '<li>'+t+'</li>';}).join('');
 
@@ -1385,16 +1365,16 @@ function renderWeek(){
 
   if(!its.length){
     $('weekWorst').innerHTML='本周最大单笔支出：<b>暂无记录</b>';
-    $('weekVerdict').innerHTML='这周还没破费，钱包安安静静躺在兜里，保持这个清爽开局。'; return;
+    $('weekVerdict').innerHTML='本周尚无记录，暂无法生成总结。'; return;
   }
   if(!worst){
-    $('weekWorst').innerHTML='本周最大单笔支出：<b>暂无冲动花销</b>';
-    $('weekVerdict').innerHTML='这周花的都是踏踏实实的必要开销，自律感拉满。'+(trend?'和上周同期比，'+esc(trend.replace(/^，/,''))+'。':''); return;
+    $('weekWorst').innerHTML='本周最大单笔支出：<b>暂无明显支出</b>';
+    $('weekVerdict').innerHTML='本周未发现明显非必要支出。'+(trend?'与上周同期对比：'+esc(trend.replace(/^，/,''))+'。':''); return;
   }
   var c=CATALL[worst.cat], wnm=(c.pname?c.pname+'·'+c.name:(c.name||''));
   $('weekWorst').innerHTML='本周最大单笔支出：<b>「'+wnm+' ¥'+money(worst.amount)+'」（'+CHMAP[worst.ch].name+'）</b>';
   var year=round2(worst.amount*52);
-  $('weekVerdict').innerHTML='如果每周都来这么一笔，一年累计约 <b>¥'+money(year)+'</b>，相当于<b>'+lifeEq(year)+'</b>（按日均 ¥30 算约 '+Math.floor(year/30)+' 天饭钱）。';
+  $('weekVerdict').innerHTML='按每周一次估算，一年约 <b>¥'+money(year)+'</b>，相当于 '+Math.floor(year/30)+' 天餐费（按每天 30 元计）。';
 }
 
 /* ================= toast ================= */
@@ -1546,8 +1526,8 @@ function paintFull(){
   var tip=document.getElementById('aiFullTip');
   if(tip){
     tip.textContent=aiCfg.full
-      ? '已开启：先逐步推理再回复，适合月报与复杂查账（耗时稍长）'
-      : '已关闭：直接快速作答，日常记账更流畅';
+      ? '已开启：回答更细致，适合复杂查账与月度复盘'
+      : '已关闭：日常记账响应更快、更省额度';
   }
 }
 
@@ -1783,14 +1763,20 @@ function execTool(name,args){
       var delta=round2(target-now);
       state.bbz=state.bbz||{};
       if(Math.abs(delta)>0.004){
+        var rows=state.items.filter(function(it){return it.ch==='alipay';}).sort(function(a,b2){return (b2.t||0)-(a.t||0);});
         if(delta>0){
-          if(!Array.isArray(state.bbzManual)) state.bbzManual=[];
-          state.bbzManual.push({id:'bm'+Date.now().toString(36),date:ymd(today()),amount:round2(delta),note:'账房校准存入'});
+          if(!rows.length) return {error:'账本里还没有支付宝流水，先把那笔支付宝付款记上，冻结才挂得住。',target:target,total:now,shortfall:round2(target-now)};
+          var itAdd=rows[0];
+          state.bbz[itAdd.id]=round2((state.bbz[itAdd.id]||0)+delta);
         }else{
-          if(!Array.isArray(state.bbzOut)) state.bbzOut=[];
-          state.bbzOut.push({id:'bo'+Date.now().toString(36),date:ymd(today()),amount:round2(-delta),note:'账房校准转出'});
+          var need=-delta;
+          for(var bi=0;bi<rows.length&&need>0.004;bi++){
+            var itCut=rows[bi], cur=state.bbz[itCut.id]||0;
+            if(cur<=0) continue;
+            var cut=Math.min(cur,need);
+            state.bbz[itCut.id]=round2(cur-cut); need=round2(need-cut);
+          }
         }
-        _clearMemo();
         save(); render();
       }
       var after=bbzUpTo(THIS_MONTH);
@@ -1938,7 +1924,7 @@ function paintCard(card,restored){
   var neg=card.sign==='-';
   el.innerHTML='<div class="rhead"><span class="ck">✓</span>'+esc(card.title)+'</div>'
     +'<div class="ramt'+(neg?' neg':'')+'">'+card.sign+'¥'+money(card.amount)+'</div>'
-    +'<div class="rmeta">'+(Array.isArray(card.tags)?card.tags:[]).map(function(t){return '<span>'+esc(t)+'</span>';}).join('')+'</div>'
+    +'<div class="rmeta">'+card.tags.map(function(t){return '<span>'+esc(t)+'</span>';}).join('')+'</div>'
     +'<div class="rfoot"><span>'+esc(card.foot)+'</span>'+(restored?'':'<button class="rundo" type="button">撤销</button>')+'</div>';
   if(!restored&&typeof card.undo==='function'){
     el.querySelector('.rundo').addEventListener('click',function(){
@@ -2123,10 +2109,8 @@ async function askAI(text){
   }
 
   var touched0=aiTouched;
-  var maxRounds=full?6:5;
-  var seenCalls={};
+  var maxRounds=full?6:4;
   for(var round=0;round<maxRounds;round++){
-    var isLastRound=(round===maxRounds-1);
     var res=await fetch(AI_ENDPOINT,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiCfg.key},
@@ -2135,7 +2119,7 @@ async function askAI(text){
           model:aiCfg.model,
           messages:messages,
           tools:TOOLS,
-          tool_choice:isLastRound?'none':'auto',
+          tool_choice:'auto',
           thinking:{type:full?'enabled':'disabled'},
           max_tokens:full?4096:700,
           stream:false
@@ -2155,18 +2139,12 @@ async function askAI(text){
     var msg=data.choices[0].message||{};
     messages.push(msg);
 
-    if(!isLastRound && msg.tool_calls && msg.tool_calls.length){
+    if(msg.tool_calls&&msg.tool_calls.length){
       for(var i=0;i<msg.tool_calls.length;i++){
         var tc=msg.tool_calls[i];
-        var callKey=(tc.function&&tc.function.name||'')+'|'+(tc.function&&tc.function.arguments||'');
         var out;
-        if(seenCalls[callKey]){
-          out={ok:true,note:'刚才已经执行过完全相同的操作，无需重复调用工具，请直接用一句话向用户确认结果。'};
-        }else{
-          seenCalls[callKey]=1;
-          try{ out=execTool(tc.function.name,JSON.parse(tc.function.arguments||'{}')); }
-          catch(e){ out={error:String(e.message||e)}; }
-        }
+        try{ out=execTool(tc.function.name,JSON.parse(tc.function.arguments||'{}')); }
+        catch(e){ out={error:String(e.message||e)}; }
         messages.push({role:'tool',tool_call_id:tc.id,content:JSON.stringify(out)});
       }
       continue;
@@ -2216,21 +2194,16 @@ async function sendChat(text){
         ? '刚才没连上，我先只管记账。要联网的话，歇一会儿再发。'
         : '先在本地改账：说「把奶茶改成 12」或「删掉奶茶」。'));
   }
-  try{
-    if(reply===null) reply='没说出话，再发一次。';
-    aiThinking(false);
-    aiMsg('ai',reply);
-    try{ flushOps(); }catch(fe){ pendingOps=[]; }
-    aiHistory.push({role:'user',content:text});
-    aiHistory.push({role:'assistant',content:reply});
-    if(aiHistory.length>10) aiHistory=aiHistory.slice(-10);
-    if(aiTouched!==touchedBefore && $('aiMsgs') && !$('aiMsgs').querySelector('.rcard')) toast('账房已修改账目，请查看上方凭证。');
-  }finally{
-    aiThinking(false);
-    aiBusy=false;
-    if($('aiSend')) $('aiSend').disabled=false;
-    if($('aiModelTag')) $('aiModelTag').textContent=aiCfg.model;
-  }
+  if(reply===null) reply='没说出话，再发一次。';
+  aiThinking(false);
+  aiMsg('ai',reply);
+  flushOps();
+  aiHistory.push({role:'user',content:text});
+  aiHistory.push({role:'assistant',content:reply});
+  if(aiHistory.length>10) aiHistory=aiHistory.slice(-10);
+  if(aiTouched!==touchedBefore && !$('aiMsgs').querySelector('.rcard')) toast('账房已修改账目，请查看上方凭证。');
+  aiBusy=false; $('aiSend').disabled=false;
+  $('aiModelTag').textContent=aiCfg.model;
 }
 
 /* ================= 抽屉 ================= */
@@ -2807,7 +2780,6 @@ function bindAI(){
         dons:state.dons,
         bbz:state.bbz,
         bbzOut:state.bbzOut||[],
-        bbzManual:state.bbzManual||[],
         customChannels:CH.filter(function(c){return LedgerCatalog.BUILTIN_CH_IDS.indexOf(c.id)<0;}),
         customRules:loadCustomRules(),
         bills:state.bills,
@@ -2866,8 +2838,6 @@ function bindAI(){
               o=decBook(parsed.pl5);
               if(parsed.data&&Array.isArray(parsed.data.wishes)) o.wishes=parsed.data.wishes;
               if(parsed.data&&Array.isArray(parsed.data.bbzOut)) o.bbzOut=parsed.data.bbzOut;
-          if(parsed.data&&Array.isArray(parsed.data.bbzManual)) o.bbzManual=parsed.data.bbzManual;
-              if(parsed.data&&Array.isArray(parsed.data.bbzManual)) o.bbzManual=parsed.data.bbzManual;
               if(parsed.data&&Array.isArray(parsed.data.customChannels)) o.customChannels=parsed.data.customChannels;
               if(parsed.data&&Array.isArray(parsed.data.customRules)) o.customRules=parsed.data.customRules;
               if(parsed.data&&Array.isArray(parsed.data.jars)) o.jars=parsed.data.jars;
@@ -2897,8 +2867,8 @@ function bindAI(){
   $('bkYes').addEventListener('click',function(){
     if(!pendingBook){ toast('请先读取备份码或选择备份文件','warn'); return; }
     var isV3=pendingBook.v3===true, prefs=pendingBook.prefs||null;
-    var newBills=pendingBook.bills, newTpls=pendingBook.tpls, newWishes=pendingBook.wishes, newJars=pendingBook.jars, newAssets=pendingBook.assets, newCapsules=pendingBook.capsules, newPayday=pendingBook.payday, newItemTags=pendingBook.itemTags, newBbzOut=pendingBook.bbzOut, newBbzManual=pendingBook.bbzManual, newCCh=pendingBook.customChannels, newCRules=pendingBook.customRules;
-    delete pendingBook.v3; delete pendingBook.prefs; delete pendingBook.bills; delete pendingBook.tpls; delete pendingBook.wishes; delete pendingBook.jars; delete pendingBook.assets; delete pendingBook.capsules; delete pendingBook.payday; delete pendingBook.itemTags; delete pendingBook.bbzOut; delete pendingBook.bbzManual; delete pendingBook.customChannels; delete pendingBook.customRules;
+    var newBills=pendingBook.bills, newTpls=pendingBook.tpls, newWishes=pendingBook.wishes, newJars=pendingBook.jars, newAssets=pendingBook.assets, newCapsules=pendingBook.capsules, newPayday=pendingBook.payday, newItemTags=pendingBook.itemTags, newBbzOut=pendingBook.bbzOut, newCCh=pendingBook.customChannels, newCRules=pendingBook.customRules;
+    delete pendingBook.v3; delete pendingBook.prefs; delete pendingBook.bills; delete pendingBook.tpls; delete pendingBook.wishes; delete pendingBook.jars; delete pendingBook.assets; delete pendingBook.capsules; delete pendingBook.payday; delete pendingBook.itemTags; delete pendingBook.bbzOut; delete pendingBook.customChannels; delete pendingBook.customRules;
     var prevBills=state.bills||[], prevWishes=state.wishes||[];
     if(!isV3){
       pendingBook.dons={};
@@ -2925,7 +2895,6 @@ function bindAI(){
       (state.items||[]).forEach(function(it){ if(it&&newItemTags[it.id]) it.tags=newItemTags[it.id]; });
     }
     state.bbzOut=Array.isArray(newBbzOut)?newBbzOut:(state.bbzOut||[]);
-    state.bbzManual=Array.isArray(newBbzManual)?newBbzManual:(state.bbzManual||[]);
     if(Array.isArray(newCCh)&&LedgerCatalog.setCustomChannels){ LedgerCatalog.setCustomChannels(newCCh); paintDefaultCh(); if(window.__paintCustomCh) window.__paintCustomCh(); }
     if(Array.isArray(newCRules)){ saveCustomRules(newCRules); if(window.__paintRules) window.__paintRules(); }
     if(Array.isArray(newTpls)){ TPLS=newTpls; saveTpls(); renderTpls(); }
@@ -3115,7 +3084,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.1.0/lib/sync.js';
+      s.src='assets/v5.0.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3589,7 +3558,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.1.0'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.0.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -4213,96 +4182,50 @@ function bindAI(){
   })();
 
 
-  /* ==================== v5.1.0 双人/闺蜜端到端加密共享账本 ==================== */
+  /* ==================== v5.0 RC3: 7B 双人/闺蜜端到端加密共享账本 ==================== */
   (function initSharedLedger(){
     var SH_CONF_KEY='pink-ledger-shared-conf';
     var SH_DATA_KEY='pink-ledger-shared-data';
-    var SH_SYNC_KEY='pink-ledger-shared-sync';
-    var editingId=null;
-    function newMid(){ return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
     function loadShConf(){
-      try{
-        var c=JSON.parse(localStorage.getItem(SH_CONF_KEY)||'null');
-        if(!(c&&c.room&&c.pass&&c.nick)) return null;
-        if(!c.mid){ c.mid=newMid(); c.updatedAt=Date.now(); localStorage.setItem(SH_CONF_KEY,JSON.stringify(c)); }
-        return c;
-      }catch(e){ return null; }
+      try{ var c=JSON.parse(localStorage.getItem(SH_CONF_KEY)||'null'); return (c&&c.room&&c.pass&&c.nick)?c:null; }catch(e){ return null; }
     }
     function saveShConf(c){
-      try{
-        if(!c) localStorage.removeItem(SH_CONF_KEY);
-        else{ c.updatedAt=Date.now(); localStorage.setItem(SH_CONF_KEY,JSON.stringify(c)); }
-      }catch(e){}
+      try{ if(!c) localStorage.removeItem(SH_CONF_KEY); else localStorage.setItem(SH_CONF_KEY,JSON.stringify(c)); }catch(e){}
     }
     function loadShData(){
-      try{
-        var d=JSON.parse(localStorage.getItem(SH_DATA_KEY)||'null');
-        return LedgerShared.normalizeData(d||{items:[]},loadShConf());
-      }catch(e){ return LedgerShared.normalizeData({items:[]},loadShConf()); }
+      try{ var d=JSON.parse(localStorage.getItem(SH_DATA_KEY)||'null'); return (d&&Array.isArray(d.items))?d:{items:[]}; }catch(e){ return {items:[]}; }
     }
     function saveShData(d){
-      try{
-        d=d||LedgerShared.normalizeData({items:[]},loadShConf());
-        d.savedAt=Date.now();
-        localStorage.setItem(SH_DATA_KEY,JSON.stringify(d));
-      }catch(e){}
+      try{ localStorage.setItem(SH_DATA_KEY,JSON.stringify(d||{items:[]})); }catch(e){}
     }
     function getSharedUrl(){
       var u=getSyncUrl();
       if(u.indexOf('/api/sync')>=0) return u.replace(/\/api\/sync\/?$/,'/api/shared');
       return '/api/shared';
     }
-    function timeLabel(ts){
-      try{ return new Date(ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}); }
-      catch(e){ return ''; }
-    }
-    function setSyncState(ok,msg){
-      try{ localStorage.setItem(SH_SYNC_KEY,JSON.stringify({ok:!!ok,msg:msg||'',at:Date.now()})); }catch(e){}
-      var el=$('shSyncState');
-      if(el){ el.textContent=msg||''; el.classList.toggle('err',!ok); }
-    }
-    function paintSyncState(){
-      var el=$('shSyncState'); if(!el) return;
-      try{
-        var s=JSON.parse(localStorage.getItem(SH_SYNC_KEY)||'null');
-        if(s&&s.msg){ el.textContent=s.msg+(s.at?' · '+timeLabel(s.at):''); el.classList.toggle('err',!s.ok); }
-        else{ el.textContent='尚未同步'; el.classList.remove('err'); }
-      }catch(e){ el.textContent='尚未同步'; }
-    }
-    function otherMembers(data,conf){
-      return LedgerShared.otherMembers(data,conf.mid);
-    }
-    function rebuildPayerOptions(conf,data,selected){
-      var sel=$('shPayer'); if(!sel) return;
-      var others=otherMembers(data,conf);
-      var html='<option value="me">我（'+esc(conf.nick)+'）付款</option>';
-      others.forEach(function(m){
-        html+='<option value="'+esc(m.id)+'">'+esc(m.nick)+' 付款</option>';
+    function computeSettlement(items, myNick){
+      var paidBy={}, owedBy={};
+      (items||[]).forEach(function(it){
+        var p=it.payer||myNick, amt=round2(Number(it.amount)||0);
+        if(!(amt>0)) return;
+        paidBy[p]=round2((paidBy[p]||0)+amt);
+        if(it.split==='other'){
+          owedBy['__other__:'+p]=round2((owedBy['__other__:'+p]||0)+amt);
+        }else{
+          owedBy['__aa__:'+p]=round2((owedBy['__aa__:'+p]||0)+amt/2);
+        }
       });
-      if(!others.length) html+='<option value="guest">对方付款（待加入）</option>';
-      sel.innerHTML=html;
-      var has=Array.prototype.some.call(sel.options,function(o){ return o.value===selected; });
-      sel.value=has?selected:(others.length?others[0].id:'me');
-    }
-    function updateRatioVisibility(){
-      var ratio=$('shRatio'), split=$('shSplit');
-      if(!ratio||!split) return;
-      var custom=split.value==='custom';
-      ratio.hidden=!custom;
-      if(custom&&(!ratio.value||Number(ratio.value)<0||Number(ratio.value)>100)) ratio.value=50;
-    }
-    function resetForm(){
-      editingId=null;
-      if($('shNote')) $('shNote').value='';
-      if($('shAmt')) $('shAmt').value='';
-      if($('shRatio')) $('shRatio').value='50';
-      if($('shDate')) $('shDate').value=LedgerShared.today();
-      if($('shSplit')) $('shSplit').value='aa';
-      if($('shAddBtn')) $('shAddBtn').textContent='记一笔';
-      if($('shCancelEdit')) $('shCancelEdit').hidden=true;
-      var conf=loadShConf();
-      if(conf) rebuildPayerOptions(conf,loadShData(),'me');
-      updateRatioVisibility();
+      var myPaid=paidBy[myNick]||0;
+      var otherPaid=0, otherName='对方';
+      Object.keys(paidBy).forEach(function(k){ if(k!==myNick){ otherPaid=round2(otherPaid+paidBy[k]); otherName=k; } });
+      var myCredit=round2((owedBy['__aa__:'+myNick]||0)+(owedBy['__other__:'+myNick]||0));
+      var otherCredit=0;
+      Object.keys(owedBy).forEach(function(k){
+        if(!k.endsWith(':'+myNick)) otherCredit=round2(otherCredit+owedBy[k]);
+      });
+      var net=round2(myCredit-otherCredit);
+      var total=round2(myPaid+otherPaid);
+      return {total:total,net:net,otherName:otherName};
     }
     function paintShared(){
       var conf=loadShConf(), data=loadShData();
@@ -4318,87 +4241,51 @@ function bindAI(){
       if(!conf) return;
       if($('shJoinedName')) $('shJoinedName').textContent='房间：'+conf.room+'（'+conf.nick+'）';
       if($('shRoomTitle')) $('shRoomTitle').textContent=conf.room;
-      var others=otherMembers(data,conf);
-      if($('shMembers')){
-        $('shMembers').textContent='我：'+conf.nick+(others.length?' · 对方：'+others.map(function(m){return m.nick;}).join('、'):' · 对方还没加入，把房间名和口令发给他/她即可');
-      }
-      rebuildPayerOptions(conf,data,($('shPayer')&&$('shPayer').value)||'me');
-      updateRatioVisibility();
-      var st=LedgerShared.computeSettlement(data.items,conf.mid,data);
+      var st=computeSettlement(data.items,conf.nick);
       var box=$('shSettleBox');
       if(box){
-        var live=data.items.filter(function(it){return !it.deleted;});
-        var expenses=live.filter(function(it){return it.kind!=='settle';});
-        if(!expenses.length&&!st.settled){
+        if(!data.items.length){
           box.textContent='暂无共同花销，记一笔即可自动算清谁多垫了多少。';
+        }else if(Math.abs(st.net)<0.01){
+          box.textContent='共花 ¥'+money(st.total)+' · 目前双方已两清！';
+        }else if(st.net>0){
+          box.textContent='共花 ¥'+money(st.total)+' · '+st.otherName+'需转给你 ¥'+money(st.net)+' 两清';
         }else{
-          var p=['共花 ¥'+money(st.total)];
-          if(st.settled>0) p.push('已结算 ¥'+money(st.settled));
-          if(Math.abs(st.net)<0.01) p.push('目前双方两清');
-          else if(st.net>0) p.push(st.otherName+'需转给你 ¥'+money(st.net));
-          else p.push('你需转给'+st.otherName+' ¥'+money(Math.abs(st.net)));
-          p.push('我垫 ¥'+money(st.myPaid)+' · 应承担 ¥'+money(st.myOwed));
-          box.textContent=p.join(' · ');
+          box.textContent='共花 ¥'+money(st.total)+' · 你需转给'+st.otherName+' ¥'+money(Math.abs(st.net))+' 两清';
         }
       }
-      paintSyncState();
       var list=$('shList');
       if(list){
-        var rows=data.items.filter(function(it){return !it.deleted;}).sort(function(x,y){
-          if(x.date!==y.date) return String(y.date).localeCompare(String(x.date));
-          return (y.updatedAt||0)-(x.updatedAt||0);
-        });
-        if(!rows.length){ list.innerHTML=''; return; }
-        list.innerHTML=rows.map(function(it){
-          var pid=LedgerShared.resolvePayerId(it,data,conf.mid);
-          var payer=pid===conf.mid?'我':esc(LedgerShared.displayName(pid,data,conf.mid));
-          var meta, amount;
-          if(it.kind==='settle'){
-            meta=payer+' 已转给 '+(payer==='我'?esc(st.otherName):'我')+' · '+esc(it.date||'');
-            amount='¥'+money(it.amount);
-          }else{
-            var sh=LedgerShared.itemShares(it);
-            meta=payer+' 付款 · '+LedgerShared.splitLabel(it)+' · 我 ¥'+money(sh.mine)+' / 对方 ¥'+money(sh.other)+' · '+esc(it.date||'');
-            amount='¥'+money(it.amount);
-          }
+        if(!data.items.length){ list.innerHTML=''; return; }
+        list.innerHTML=data.items.map(function(it){
+          var tag=it.split==='other'?'代付':'AA';
           return '<li class="asset-row">'
-            +'<div class="asset-info"><b>'+esc(it.note||'共同消费')+'</b><span>'+meta+'</span></div>'
-            +'<div class="asset-right"><span class="asset-day">'+amount+'</span>'
-            +'<div class="sh-acts"><button type="button" class="sh-edit" data-shmod="'+esc(it.id)+'">改</button>'
-            +'<button type="button" class="wbtn del sh-del" data-shdel="'+esc(it.id)+'" aria-label="删除">×</button></div></div></li>';
+            +'<div class="asset-info"><b>'+esc(it.note)+'</b><span>'+esc(it.payer)+' 付款 · '+tag+' · '+esc(it.date||'')+'</span></div>'
+            +'<div class="asset-right"><span class="asset-day">¥'+money(it.amount)+'</span>'
+            +'<button type="button" class="wbtn del" data-shdel="'+esc(it.id)+'" aria-label="删除">×</button></div></li>';
         }).join('');
       }
     }
     async function syncShared(mode){
-      var conf=loadShConf(); if(!conf) return false;
+      var conf=loadShConf(); if(!conf) return;
       var btn=$('shSyncBtn');
       if(btn) setBtnBusy(btn,true,'同步中…');
       try{
         var lib=await ensureSyncLib();
-        var local=loadShData(), lastErr=null;
-        for(var attempt=0;attempt<3;attempt++){
-          var remote=await lib.sharedPull(getSharedUrl(),conf.room,conf.pass);
-          var merged=LedgerShared.mergeData(local,remote&&remote.data,conf);
-          saveShData(merged);
-          try{
-            var pushed=await lib.sharedPush(getSharedUrl(),conf.room,conf.pass,merged,remote&&remote.updatedAt?remote.updatedAt:'');
-            if(pushed&&pushed.updatedAt) merged.serverUpdatedAt=pushed.updatedAt;
-            saveShData(merged);
-            setSyncState(true,'已同步');
-            paintShared();
-            if(mode!=='silent') toast('共享账本已加密同步','ok');
-            return true;
-          }catch(err){
-            if(err&&err.code==='CONFLICT'){ local=merged; lastErr=err; continue; }
-            throw err;
+        if(mode==='push'){
+          await lib.sharedPush(getSharedUrl(),conf.room,conf.pass,loadShData());
+        }else{
+          var r=await lib.sharedPull(getSharedUrl(),conf.room,conf.pass);
+          if(!r.empty&&r.data&&Array.isArray(r.data.items)){
+            saveShData(r.data);
+          }else if(mode==='init'){
+            await lib.sharedPush(getSharedUrl(),conf.room,conf.pass,loadShData());
           }
         }
-        throw lastErr||new Error('共享账本同步冲突，请稍后重试');
+        paintShared();
+        if(mode!=='silent') toast('共享账本已加密同步','ok');
       }catch(err){
-        var msg='同步失败：'+String(err&&err.message||err);
-        setSyncState(false,msg);
-        if(mode!=='silent') toast(msg,'err');
-        return false;
+        if(mode!=='silent') toast('共享同步失败：'+String(err&&err.message||err),'err');
       }finally{
         if(btn) setBtnBusy(btn,false);
       }
@@ -4418,126 +4305,49 @@ function bindAI(){
     if($('shBackBtn')) $('shBackBtn').addEventListener('click',function(){ toggleSharedView(false); });
     if($('shOpenBtn')) $('shOpenBtn').addEventListener('click',function(){ toggleSharedView(true); });
     if($('shSyncBtn')) $('shSyncBtn').addEventListener('click',function(){ syncShared('pull'); });
-    if($('shSplit')) $('shSplit').addEventListener('change',updateRatioVisibility);
     if($('shJoinBtn')) $('shJoinBtn').addEventListener('click',async function(){
       var room=String(($('shRoomIn')&&$('shRoomIn').value)||'').trim();
       var pass=String(($('shPassIn')&&$('shPassIn').value)||'').trim();
       var nick=String(($('shNickIn')&&$('shNickIn').value)||'').trim()||'我';
       if(room.length<2||pass.length<6){ toast('房间名至少 2 字，口令至少 6 位','warn'); return; }
-      var old=loadShConf();
-      var same=old&&old.room===room&&old.pass===pass;
-      if(old&&!same) saveShData({items:[],members:{}});
-      saveShConf({room:room,pass:pass,nick:nick,mid:same&&old.mid?old.mid:newMid()});
+      saveShConf({room:room,pass:pass,nick:nick});
       if($('shPassIn')) $('shPassIn').value='';
-      var d=loadShData(); saveShData(d); paintShared(); resetForm();
+      paintShared();
       await syncShared('init');
     });
     if($('shLeaveBtn')) $('shLeaveBtn').addEventListener('click',function(){
-      saveShConf(null); saveShData({items:[],members:{}});
-      toggleSharedView(false); paintShared(); resetForm();
+      saveShConf(null); saveShData({items:[]});
+      toggleSharedView(false); paintShared();
       toast('已退出共享合账房间','info');
     });
     if($('shCopyInviteBtn')) $('shCopyInviteBtn').addEventListener('click',async function(){
       var c=loadShConf(); if(!c) return;
-      var txt='私房账本共享房间「'+c.room+'」\n共享口令：'+c.pass+'\n打开账本 → 设置 → 数据 → 双人共享账本，填房间名、口令和昵称即可加入。';
+      var txt='私房账本共享房间「'+c.room+'」，共享口令：'+c.pass+'（在 设置 → 数据 → 双人共享账本 中填入即可加入）';
       try{ if(navigator.clipboard&&navigator.clipboard.writeText) await navigator.clipboard.writeText(txt); toast('已复制房间名与口令，直接发给对方即可','ok'); }
       catch(e){ toast(txt,'info'); }
     });
     if($('shAddBtn')) $('shAddBtn').addEventListener('click',async function(){
       var conf=loadShConf(); if(!conf) return;
-      var data=loadShData();
       var note=String(($('shNote')&&$('shNote').value)||'').trim()||'共同消费';
       var amt=round2(parseFloat($('shAmt')&&$('shAmt').value)||0);
       var split=($('shSplit')&&$('shSplit').value)||'aa';
-      var payerVal=($('shPayer')&&$('shPayer').value)||'me';
-      var payerId=payerVal==='me'?conf.mid:payerVal;
-      if(payerId==='guest'){
-        var others=otherMembers(data,conf);
-        payerId=others.length?others[0].id:'guest';
-      }
-      var ratio=split==='custom'?Number(($('shRatio')&&$('shRatio').value)||50):null;
-      if(split==='custom'&&(!isFinite(ratio)||ratio<0||ratio>100)){ toast('比例需在 0–100% 之间','warn'); return; }
       if(!(amt>0)){ toast('请填写大于 0 的金额','warn'); return; }
-      var date=String(($('shDate')&&$('shDate').value)||'').trim()||LedgerShared.today();
-      var base=editingId?data.items.filter(function(x){return x.id===editingId;})[0]:null;
-      if(base&&base.kind==='settle'){
-        var edited=LedgerShared.touch(base,{note:note||'结算',amount:amt,payerId:payerId,payer:payerId===conf.mid?conf.nick:'对方',split:'settle',myShare:null,date:date});
-        data.items=data.items.map(function(x){return x.id===edited.id?edited:x;});
-      }else if(base){
-        var edited2=LedgerShared.touch(base,{kind:'exp',note:note,amount:amt,payerId:payerId,payer:payerId===conf.mid?conf.nick:'对方',split:split,myShare:ratio,date:date});
-        data.items=data.items.map(function(x){return x.id===edited2.id?edited2:x;});
-      }else{
-        data.items.unshift(LedgerShared.expenseItem({note:note,amount:amt,payerId:payerId,split:split,myShare:ratio,date:date},conf.mid,conf.nick));
-      }
-      saveShData(data); resetForm(); paintShared(); buzz(10);
-      await syncShared('push');
-    });
-    if($('shCancelEdit')) $('shCancelEdit').addEventListener('click',function(){ resetForm(); });
-    if($('shExportBtn')) $('shExportBtn').addEventListener('click',function(){
-      var conf=loadShConf(); if(!conf) return;
       var data=loadShData();
-      var csv=LedgerShared.toCSV(data.items,conf.mid,data);
-      try{
-        var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-        var a=document.createElement('a');
-        a.href=URL.createObjectURL(blob);
-        a.download='共享账本-'+LedgerShared.today()+'.csv';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function(){ try{URL.revokeObjectURL(a.href);}catch(e){} },800);
-        toast('共享账本 CSV 已导出','ok');
-      }catch(e){ toast('导出失败：'+String(e&&e.message||e),'err'); }
+      data.items.unshift({id:'sh'+Date.now().toString(36),note:note,amount:amt,payer:conf.nick,split:split,date:ymd(today())});
+      saveShData(data);
+      if($('shNote')) $('shNote').value='';
+      if($('shAmt')) $('shAmt').value='';
+      paintShared(); buzz(10);
+      await syncShared('push');
     });
     if($('shList')) $('shList').addEventListener('click',async function(e){
-      var editBtn=e.target.closest('button[data-shmod]');
-      if(editBtn){
-        var conf=loadShConf(); if(!conf) return;
-        var data=loadShData();
-        var it=data.items.filter(function(x){return x.id===editBtn.getAttribute('data-shmod');})[0];
-        if(!it) return;
-        editingId=it.id;
-        if($('shNote')) $('shNote').value=it.note||'';
-        if($('shAmt')) $('shAmt').value=it.amount;
-        if($('shDate')) $('shDate').value=it.date||LedgerShared.today();
-        if($('shSplit')) $('shSplit').value=it.kind==='settle'?'aa':(it.split||'aa');
-        if($('shRatio')) $('shRatio').value=it.myShare!=null?it.myShare:50;
-        rebuildPayerOptions(conf,data,LedgerShared.resolvePayerId(it,data,conf.mid));
-        updateRatioVisibility();
-        if($('shAddBtn')) $('shAddBtn').textContent=it.kind==='settle'?'保存结算':'保存修改';
-        if($('shCancelEdit')) $('shCancelEdit').hidden=false;
-        try{ $('shNote').focus(); }catch(err){}
-        return;
-      }
-      var delBtn=e.target.closest('button[data-shdel]'); if(!delBtn) return;
-      var conf2=loadShConf(); if(!conf2) return;
-      var data2=loadShData();
-      var id=delBtn.getAttribute('data-shdel');
-      data2.items=data2.items.map(function(x){ return x.id===id?LedgerShared.markDeleted(x):x; });
-      saveShData(data2); paintShared();
+      var b=e.target.closest('button[data-shdel]'); if(!b) return;
+      var id=b.getAttribute('data-shdel');
+      var data=loadShData();
+      data.items=data.items.filter(function(x){ return x.id!==id; });
+      saveShData(data); paintShared();
       await syncShared('push');
     });
-    async function recordSettlement(all){
-      var conf=loadShConf(); if(!conf) return;
-      var data=loadShData();
-      var st=LedgerShared.computeSettlement(data.items,conf.mid,data);
-      var amt=all?Math.abs(st.net):round2(parseFloat($('shSettleAmt')&&$('shSettleAmt').value)||0);
-      if(!(amt>0)){ toast(all?'当前没有需要结清的差额':'请输入结算金额','warn'); return; }
-      var dir=($('shSettleDir')&&$('shSettleDir').value)||'auto';
-      if(dir==='auto'){
-        if(Math.abs(st.net)<0.01){ toast('当前已经两清，无需结算','info'); return; }
-        dir=st.net>0?'other':'me';
-      }
-      var others=otherMembers(data,conf);
-      var payerId=dir==='me'?conf.mid:(others.length?others[0].id:'guest');
-      var item=LedgerShared.settleItem({note:'结算',amount:amt,payerId:payerId,date:LedgerShared.today()},conf.mid,conf.nick);
-      data.items.unshift(item); saveShData(data);
-      if($('shSettleAmt')) $('shSettleAmt').value='';
-      resetForm(); paintShared(); buzz(10);
-      await syncShared('push');
-    }
-    if($('shSettleBtn')) $('shSettleBtn').addEventListener('click',function(){ recordSettlement(false); });
-    if($('shSettleAllBtn')) $('shSettleAllBtn').addEventListener('click',function(){ recordSettlement(true); });
-    if($('shDate')&&!$('shDate').value) $('shDate').value=LedgerShared.today();
-    paintSyncState();
     paintShared();
   })();
 
@@ -4828,135 +4638,34 @@ if(themeMq){
     });
   }
 
-  /* 笔笔攒管理弹窗：自定义金额转回支付宝 + 单独存入 + 逐条删除 */
+  /* 笔笔攒转回支付宝弹窗 */
   (function(){
-    var m=$('bbzModal'), inp=$('bbzRelAmt'), sub=$('bbzSub'), addAmt=$('bbzAddAmt'), addNote=$('bbzAddNote'), recList=$('bbzRecList'), recMeta=$('bbzRecMeta'), confirmBtn=$('bbzConfirm'), allBtn=$('bbzAllBtn');
-    function closeBbz(){
-      if(!m) return;
-      m.classList.remove('on');
-      m.setAttribute('aria-hidden','true');
-      if(document.body) document.body.classList.remove('modal-open');
-    }
-    function collectBbzRecords(){
-      var list=[];
-      (state.bbzManual||[]).forEach(function(r){
-        if(!r||typeof r.amount!=='number'||r.amount<=0) return;
-        list.push({kind:'manual',id:r.id,date:r.date||'',amount:round2(r.amount),note:r.note||'手动存入',sign:'+'});
-      });
-      (state.bbzOut||[]).forEach(function(r){
-        if(!r||typeof r.amount!=='number'||r.amount<=0) return;
-        list.push({kind:'out',id:r.id,date:r.date||'',amount:round2(r.amount),note:r.note||'转回支付宝',sign:'-'});
-      });
-      var bbz=state.bbz||{};
-      (state.items||[]).forEach(function(it){
-        if(!it||it.type!=='exp'||it.ch!=='alipay') return;
-        var v=bbz[it.id];
-        if(typeof v==='number'&&v>0){
-          list.push({kind:'auto',id:it.id,date:it.date||'',amount:round2(v),note:it.note||'支付宝顺手攒',sign:'+'});
-        }
-      });
-      list.sort(function(a,b){
-        if(a.date!==b.date) return a.date<b.date?1:-1;
-        return String(b.id||'').localeCompare(String(a.id||''));
-      });
-      return list;
-    }
-    function paintBbzModal(){
-      var frozen=bbzUpTo(THIS_MONTH);
-      if(sub) sub.textContent='当前冻结 ¥'+money(frozen);
-      if(inp){
-        inp.max=String(frozen);
-        if(frozen>0){
-          var cur=parseFloat(inp.value||'0');
-          if(!isFinite(cur)||cur<=0||cur>frozen) inp.value=String(frozen);
-        }else{
-          inp.value='';
-        }
-        inp.disabled=frozen<=0;
-      }
-      if(allBtn) allBtn.disabled=frozen<=0;
-      if(confirmBtn) confirmBtn.disabled=frozen<=0;
-      var recs=collectBbzRecords();
-      if(recMeta) recMeta.textContent=recs.length?('共 '+recs.length+' 条，可单独删除'):'支持单独增删';
-      if(recList){
-        if(!recs.length){
-          recList.innerHTML='<li class="bbz-empty">还没有笔笔攒记录，可以在上方手动存一笔。</li>';
-        }else{
-          recList.innerHTML=recs.map(function(r){
-            var tag=r.kind==='out'?'转回支付宝':(r.kind==='manual'?'手动存入':'消费顺手攒');
-            var cls=r.kind==='out'?' out':'';
-            return '<li class="bbz-rec">'
-              +'<div class="bbz-rec-info">'
-                +'<div class="bbz-rec-top"><span class="bbz-rec-tag'+cls+'">'+tag+'</span><span class="bbz-rec-note">'+esc(r.note)+'</span></div>'
-                +'<span class="bbz-rec-date">'+esc(r.date)+'</span>'
-              +'</div>'
-              +'<div class="bbz-rec-r">'
-                +'<span class="bbz-rec-amt'+cls+'">'+r.sign+'¥'+money(r.amount)+'</span>'
-                +'<button type="button" class="bbz-rec-del" data-bbz-del-kind="'+r.kind+'" data-bbz-del-id="'+esc(r.id)+'">删除</button>'
-              +'</div>'
-            +'</li>';
-          }).join('');
-        }
-      }
-      if(window.__paintBbz) window.__paintBbz();
-    }
+    var m=$('bbzModal'), inp=$('bbzRelAmt'), sub=$('bbzSub');
+    function closeBbz(){ if(!m) return; m.classList.remove('on'); m.setAttribute('aria-hidden','true'); }
     window.__openBbzModal=function(){
-      if(inp) inp.value='';
-      paintBbzModal();
+      var frozen=bbzUpTo(THIS_MONTH);
+      if(frozen<=0){ toast('当前没有可转出的笔笔攒冻结余额','info'); return; }
+      if(sub) sub.textContent='当前冻结 ¥'+money(frozen);
+      if(inp){ inp.value=String(frozen); inp.max=String(frozen); }
       if(m){ if(document.body) document.body.classList.add('modal-open'); m.classList.add('on'); m.setAttribute('aria-hidden','false'); }
-      var frozen=bbzUpTo(THIS_MONTH);
-      setTimeout(function(){
-        if(frozen>0&&inp){ inp.focus(); inp.select(); }
-        else if(addAmt){ addAmt.focus(); }
-      },80);
+      setTimeout(function(){ if(inp){ inp.focus(); inp.select(); } },80);
     };
-    if($('openBbzMgrBtn')) $('openBbzMgrBtn').addEventListener('click',function(){
-      if(window.__openBbzModal) window.__openBbzModal();
-    });
-    if(allBtn) allBtn.addEventListener('click',function(){
+    if($('bbzAllBtn')) $('bbzAllBtn').addEventListener('click',function(){
       var frozen=bbzUpTo(THIS_MONTH);
-      if(inp&&frozen>0) inp.value=String(frozen);
+      if(inp) inp.value=String(frozen);
     });
     if($('bbzCancel')) $('bbzCancel').addEventListener('click',closeBbz);
     if(m) m.addEventListener('click',function(e){ if(e.target===m) closeBbz(); });
-    if(confirmBtn) confirmBtn.addEventListener('click',function(){
+    if($('bbzConfirm')) $('bbzConfirm').addEventListener('click',function(){
       var frozen=bbzUpTo(THIS_MONTH);
-      if(frozen<=0){ toast('当前没有可转出的笔笔攒冻结余额','info'); return; }
       var amt=round2(parseFloat(inp&&inp.value||'0'));
       if(!isFinite(amt)||amt<=0){ toast('请输入有效的转出金额','warn'); return; }
       if(amt>frozen+0.005){ toast('最多可转出 ¥'+money(frozen),'warn'); return; }
       amt=Math.min(amt,frozen);
       if(!Array.isArray(state.bbzOut)) state.bbzOut=[];
-      state.bbzOut.push({id:'bo'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:ymd(today()),amount:round2(amt)});
-      _clearMemo(); save(); render(); paintBbzModal(); buzz(12);
+      state.bbzOut.push({id:'bo'+Date.now().toString(36),date:ymd(today()),amount:round2(amt)});
+      save(); render(); closeBbz(); buzz(12);
       toast('已将 ¥'+money(amt)+' 从笔笔攒转回支付宝','ok');
-    });
-    if($('bbzAddBtn')) $('bbzAddBtn').addEventListener('click',function(){
-      var amt=round2(parseFloat(addAmt&&addAmt.value||'0'));
-      if(!isFinite(amt)||amt<=0){ toast('请输入有效的存入金额','warn'); return; }
-      var note=(addNote&&addNote.value||'').trim()||'手动存入';
-      if(!Array.isArray(state.bbzManual)) state.bbzManual=[];
-      state.bbzManual.push({id:'bm'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:ymd(today()),amount:round2(amt),note:note});
-      if(addAmt) addAmt.value='';
-      if(addNote) addNote.value='';
-      _clearMemo(); save(); render(); paintBbzModal(); buzz(12);
-      toast('已手动存入 ¥'+money(amt)+' 到笔笔攒','ok');
-    });
-    if(recList) recList.addEventListener('click',function(e){
-      var btn=e.target.closest('[data-bbz-del-id]');
-      if(!btn) return;
-      var kind=btn.getAttribute('data-bbz-del-kind');
-      var id=btn.getAttribute('data-bbz-del-id');
-      if(kind==='manual'){
-        state.bbzManual=(state.bbzManual||[]).filter(function(r){return r&&r.id!==id;});
-      }else if(kind==='out'){
-        state.bbzOut=(state.bbzOut||[]).filter(function(r){return r&&r.id!==id;});
-      }else if(kind==='auto'){
-        state.bbz=state.bbz||{};
-        state.bbz[id]=0;
-      }
-      _clearMemo(); save(); render(); paintBbzModal(); buzz(8);
-      toast('已删除该笔笔笔攒记录','ok');
     });
   })();
 
@@ -5208,9 +4917,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.0.1';
-  var VER_LABEL='5.0.1';
-  var VERLOG=[{"v": "5.0.1", "t": "账房对话稳定性与模型选项清晰化", "d": "2026-12-03", "pts": ["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。", "【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。", "【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]}, {"v": "5.0.0", "t": "液态玻璃新生 · 全新架构与智能进化", "d": "2026-12-02", "pts": ["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。", "【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。", "【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。", "【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。", "【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。", "【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。", "【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。", "【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]}, {"v": "4.1.2", "t": "问题修复与识图分类优化", "d": "2026-12-01", "pts": ["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。", "【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。", "【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]}, {"v": "4.1.0", "t": "心愿攒钱罐、轻标签与手账长图", "d": "2026-12-01", "pts": ["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。", "【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。", "【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。", "【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。", "【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]}, {"v": "4.0.5", "t": "浮动胶囊设置与预测图修复", "d": "2026-12-01", "pts": ["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。", "【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
+  var VER='5.0.0';
+  var VER_LABEL='5.0.0';
+  var VERLOG=[{"v": "5.0.0", "t": "液态玻璃新生 · 全新架构与智能进化", "d": "2026-12-02", "pts": ["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。", "【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。", "【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。", "【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。", "【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。", "【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。", "【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。", "【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]}, {"v": "4.1.2", "t": "问题修复与识图分类优化", "d": "2026-12-01", "pts": ["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。", "【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。", "【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]}, {"v": "4.1.0", "t": "心愿攒钱罐、轻标签与手账长图", "d": "2026-12-01", "pts": ["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。", "【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。", "【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。", "【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。", "【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]}, {"v": "4.0.5", "t": "浮动胶囊设置与预测图修复", "d": "2026-12-01", "pts": ["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。", "【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}, {"v": "4.0.4", "t": "背点截图快捷记账", "d": "2026-12-01", "pts": ["【背点识图】内置 iPhone 快捷指令一键获取入口，轻敲背面三下后台识图落账，不跳网页。", "【简洁通知】快捷记账完成后直接弹出清晰的一句话通知。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -5249,7 +4958,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.1.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.0.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');

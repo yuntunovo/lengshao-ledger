@@ -60,7 +60,7 @@ var CAT_TREE=[
   {id:'fin',name:'金融成本',color:'#9A6E76',dfl:'fee',subs:[
     {id:'fee',name:'手续费',alias:['手续费','服务费','管理费','年费']},
     {id:'interest',name:'利息分期',alias:['利息','分期','贷款']},
-    {id:'csrepay',name:'还信用账单',alias:['还花呗','还信用卡','还白条','还借呗','花呗','信用卡还款','白条还款','借呗还款']}
+    {id:'csrepay',name:'还信用账单',alias:['还花呗','还信用卡','还白条','还借呗','花呗']}
   ]},
   {id:'other',name:'其他',color:'#C4A87E',dfl:'other',subs:[
     {id:'other',name:'其他',alias:['其他','别的','杂']}

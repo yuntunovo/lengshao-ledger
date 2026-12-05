@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.1.0/style.css">
+<link rel="stylesheet" href="assets/v5.0.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -93,49 +93,22 @@
     <div class="sh-head">
       <div>
         <h2 id="shRoomTitle">我们的合账</h2>
-        <p id="shRoomSub">端到端加密共享 · 逐条合并，不会互相覆盖</p>
+        <p id="shRoomSub">端到端加密共享 · 实时算清谁多垫了多少</p>
       </div>
       <div class="sh-head-acts">
-        <button class="wbtn" id="shExportBtn" type="button">导出 CSV</button>
         <button class="wbtn" id="shSyncBtn" type="button">同步</button>
         <button class="wbtn" id="shBackBtn" type="button">回私账</button>
       </div>
     </div>
-    <div class="sh-settle" id="shSettleBox">暂无共同花销，记一笔即可自动算清谁多垫了多少。</div>
-    <div class="sh-members" id="shMembers">等待对方加入房间</div>
-    <p class="sh-sync-state" id="shSyncState">尚未同步</p>
+    <div class="sh-settle" id="shSettleBox">暂无共同花销，记一笔即可自动结算。</div>
     <div class="sh-add">
-      <div class="sh-form-grid">
-        <input id="shNote" type="text" maxlength="20" placeholder="项目，如：火锅、酒店" autocomplete="off">
-        <input id="shAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="金额 ¥">
-        <select id="shPayer" aria-label="谁付款">
-          <option value="me">我付款</option>
-          <option value="guest">对方付款</option>
-        </select>
-        <select id="shSplit" aria-label="分摊方式">
-          <option value="aa">两人平摊 (AA)</option>
-          <option value="me">我全额承担</option>
-          <option value="other">对方全额承担</option>
-          <option value="custom">按比例分摊</option>
-        </select>
-        <input id="shRatio" class="sh-ratio" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="我承担 %" hidden>
-        <input id="shDate" type="date" aria-label="消费日期">
-      </div>
-      <div class="sh-form-actions">
-        <button id="shAddBtn" type="button">记一笔</button>
-        <button id="shCancelEdit" class="wbtn" type="button" hidden>取消修改</button>
-      </div>
-    </div>
-    <div class="sh-settle-row">
-      <span class="sh-settle-label">结算</span>
-      <input id="shSettleAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="金额 ¥">
-      <select id="shSettleDir" aria-label="结算方向">
-        <option value="auto">按差额自动</option>
-        <option value="me">我转给对方</option>
-        <option value="other">对方转给我</option>
+      <input id="shNote" type="text" maxlength="20" placeholder="项目，如：火锅、酒店" autocomplete="off">
+      <input id="shAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="金额 ¥">
+      <select id="shSplit" aria-label="分摊方式">
+        <option value="aa">两人平摊 (AA)</option>
+        <option value="other">对方全额 (我代付)</option>
       </select>
-      <button id="shSettleBtn" class="wbtn" type="button">记结算</button>
-      <button id="shSettleAllBtn" class="wbtn" type="button">一键结清</button>
+      <button id="shAddBtn" type="button">记一笔</button>
     </div>
     <ul class="asset-list sh-list" id="shList"></ul>
   </section>
@@ -463,7 +436,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.1.0">v5.1.0</span>
+      <span class="vver" id="vVer" data-ver="v5.0.0">v5.0.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -471,7 +444,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.1.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.0.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -545,10 +518,7 @@
       <input id="bbzAmt" type="number" inputmode="decimal" min="0.01" max="20" step="0.01" value="1" disabled>
       <span class="don-u">元</span>
     </div>
-    <p class="csec-tip" id="bbzTip">支付宝每笔支出计入冻结金，也可随时手动存入、删除记录或按金额转回支付宝。</p>
-    <div class="bbz-mgr-row">
-      <button type="button" class="bkbtn ghost" id="openBbzMgrBtn">管理笔笔攒（存取 / 转出 / 明细）</button>
-    </div>
+    <p class="csec-tip" id="bbzTip">支付宝每笔支出计入冻结金（可随时点冻结标签转回支付宝）。</p>
   </section>
 
   <!-- 分组 3：账房 -->
@@ -558,14 +528,14 @@
     <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的密钥">
     <label class="mt">选择模型</label>
     <div class="row2" id="modelRow">
-      <button class="modelbtn modelcard on" type="button" data-model="deepseek-flash"><b>轻快模型</b><span>Flash · 省额度，记账秒回</span></button>
-      <button class="modelbtn modelcard" type="button" data-model="deepseek-v4-pro"><b>旗舰模型</b><span>V4 Pro · 理解更强，适合复盘</span></button>
+      <button class="modelbtn modelcard on" type="button" data-model="deepseek-flash"><b>极速版</b><span>日常记账 · Flash</span></button>
+      <button class="modelbtn modelcard" type="button" data-model="deepseek-v4-pro"><b>深度版</b><span>月度复盘 · V4 Pro</span></button>
     </div>
     <div class="optrow">
-      <button class="donsw" id="aiFullSw" type="button" role="switch" aria-checked="false" aria-label="慢思考模式"><span></span></button>
+      <button class="donsw" id="aiFullSw" type="button" role="switch" aria-checked="false" aria-label="深度思考"><span></span></button>
       <div class="opt-txt">
-        <b>慢思考模式</b>
-        <i id="aiFullTip">已关闭：直接快速作答，日常记账更流畅</i>
+        <b>深度思考</b>
+        <i id="aiFullTip">已关闭：日常记账响应更快、更省额度</i>
       </div>
     </div>
     <div class="sub-div"></div>
@@ -827,34 +797,20 @@
 </div>
 
 <div class="wipe-modal" id="bbzModal" aria-hidden="true">
-  <div class="wipe-card bbz-card" role="dialog" aria-modal="true" aria-labelledby="bbzTitle">
+  <div class="wipe-card" role="dialog" aria-modal="true" aria-labelledby="bbzTitle">
     <div class="modal-head">
       <span class="modal-ico" aria-hidden="true">¥</span>
-      <div><b id="bbzTitle">笔笔攒管理</b><span class="modal-sub" id="bbzSub">当前冻结 ¥0</span></div>
+      <div><b id="bbzTitle">笔笔攒转入支付宝</b><span class="modal-sub" id="bbzSub">当前冻结 ¥0</span></div>
     </div>
-    <div class="bbz-sec">
-      <div class="bbz-sec-h"><b>转出到支付宝</b><span>回到支付宝可用余额，不计入收入</span></div>
-      <div class="bbz-in-row">
-        <label for="bbzRelAmt">转出金额</label>
-        <input id="bbzRelAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="输入要转出的金额">
-        <button type="button" class="bbz-all" id="bbzAllBtn">全部</button>
-      </div>
-      <button class="bkbtn bbz-fullbtn" id="bbzConfirm" type="button">确认转入支付宝</button>
-    </div>
-    <div class="bbz-sec">
-      <div class="bbz-sec-h"><b>手动存一笔</b><span>单独记入笔笔攒冻结金，不计入支出</span></div>
-      <div class="bbz-add-grid">
-        <input id="bbzAddAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="存入金额（元）">
-        <input id="bbzAddNote" type="text" maxlength="24" placeholder="备注（选填，如：顺手攒）">
-      </div>
-      <button class="bkbtn ghost bbz-fullbtn" id="bbzAddBtn" type="button">存入笔笔攒</button>
-    </div>
-    <div class="bbz-sec">
-      <div class="bbz-sec-h"><b>笔笔攒明细</b><span id="bbzRecMeta">支持单独删除</span></div>
-      <ul class="bbz-reclist" id="bbzRecList"></ul>
+    <p>转出后将从冻结余额扣减并回到支付宝可用余额，不计入本月收入。</p>
+    <div class="bbz-in-row">
+      <label for="bbzRelAmt">转出金额</label>
+      <input id="bbzRelAmt" type="number" inputmode="decimal" min="0.01" step="0.01">
+      <button type="button" class="bbz-all" id="bbzAllBtn">全部</button>
     </div>
     <div class="wipe-actions">
-      <button class="wipe-cancel" id="bbzCancel" type="button">完成</button>
+      <button class="wipe-cancel" id="bbzCancel" type="button">取消</button>
+      <button class="bkbtn" id="bbzConfirm" type="button">转入支付宝</button>
     </div>
   </div>
 </div>
@@ -964,13 +920,12 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.1.0/lib/catalog.js"></script>
-<script defer src="assets/v5.1.0/lib/parse.js"></script>
-<script defer src="assets/v5.1.0/lib/calc.js"></script>
-<script defer src="assets/v5.1.0/lib/theme.js"></script>
-<script defer src="assets/v5.1.0/lib/features.js"></script>
-<script defer src="assets/v5.1.0/lib/shared.js"></script>
-<script defer src="assets/v5.1.0/app.js"></script>
+<script defer src="assets/v5.0.0/lib/catalog.js"></script>
+<script defer src="assets/v5.0.0/lib/parse.js"></script>
+<script defer src="assets/v5.0.0/lib/calc.js"></script>
+<script defer src="assets/v5.0.0/lib/theme.js"></script>
+<script defer src="assets/v5.0.0/lib/features.js"></script>
+<script defer src="assets/v5.0.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

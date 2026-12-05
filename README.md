@@ -1,381 +1,153 @@
-# 私房账本 · Lengshao Ledger v5.1.0
+# 冷少の账本 · Lengshao Ledger
 
-一个不依赖框架、可以直接部署到 Cloudflare Pages 的中文个人 / 双人记账 PWA。数据默认保存在浏览器本地；需要跨设备时，再开启 Cloudflare KV 加密同步。
+一个本地优先的中文口语记账 PWA。输入「奶茶 15 微信」「张三欠我 200」就能记一笔，页面会算这个月还能花多少、钱在哪个账户、花到哪儿去了，并给一句实话。
 
-- **本地优先**：不需要服务器也能记账，断网可打开。
-- **一句话记账**：`奶茶 15 微信`、`工资到账 5000 银行卡`、`银行卡里有 500 元`。
-- **余额短语**：`银行卡里有/还有/还剩 500`、`微信零钱有 200`、`支付宝余额 100` 会记成余额校准，不再误记支出。
-- **AA 与人情**：支持一句话 AA、借出、借入、对方还款。
-- **双人共享账本**：付款人选择、AA / 我全额 / 对方全额 / 比例分摊、修改、删除、部分结算、一键结清、CSV 导出。
-- **防覆盖同步**：共享记录逐条合并，带版本冲突检测，不再整包覆盖对方数据。
-- **零知识云备份**：账号密码只在浏览器端派生密钥，服务端只保存密文。
-- **PWA**：可添加到 iPhone / Android 桌面，支持离线缓存。
+- 不注册也能用，账本默认只存在浏览器 `localStorage`。
+- 可选 Cloudflare 账号制加密云备份、双人共享账本、iOS 快捷指令记账。
+- 可选 DeepSeek 识图与账房对话；不填 Key 也能用本地规则记账。
+- 可安装到手机桌面，支持离线打开。
 
-> 当前协议：**GPL-3.0-only**。详见 [LICENSE](./LICENSE) 与 [NOTICE](./NOTICE)。
+> 演示站：<https://lengshao-ledger.pages.dev>（原作者部署，仅用于预览）。建议按下面的步骤部署到你自己的 Cloudflare 账号。
 
----
+## 技术结构
 
-## 1. 先选部署方式
+前端是纯静态 HTML/CSS/JS，**不需要构建命令，也没有 npm 运行时依赖**；云端接口由 Cloudflare Pages 的 `_worker.js`（Advanced Mode Worker）提供，数据存在 KV 中。
 
-| 方式 | 适合谁 | 是否需要 GitHub | 动态接口 |
-|---|---|---|---|
-| A. Cloudflare Pages 直接上传 | 只想尽快用起来 | 不需要 | 支持，需绑定 KV |
-| B. GitHub Fork + Pages Git 集成 | 想持续维护、自动部署 | 需要 | 支持，需绑定 KV |
-| C. Wrangler CLI | 熟悉命令行 | 可选 | 支持，需绑定 KV |
+| 路径 | 作用 |
+| --- | --- |
+| `index.html` | 页面入口 |
+| `assets/v5.0.0/` | 版本化前端资源：`app.js`、`style.css`、`lib/*` |
+| `_worker.js` | `/api/sync`、`/api/shared`、`/api/inbox` 接口 |
+| `_routes.json` | 只让 `/api/*` 和 `/functions/*` 进入 Worker |
+| `_headers` | CSP、缓存与安全响应头 |
+| `sw.js` | PWA 离线缓存 |
+| `manifest.webmanifest`、`icon*` | 安装到桌面的图标与清单 |
+| `CHANGELOG.md` | 版本记录 |
+| `LICENSE` | MIT 许可证 |
 
-**不要只开 GitHub Pages。** GitHub Pages 只能托管静态文件，不能运行仓库根目录的 `_worker.js`，因此 `/api/sync`、`/api/shared`、`/api/inbox` 都会不可用。动态后端仍然要放在 Cloudflare Pages。
+## 部署前准备
 
----
+1. 一个 Cloudflare 账号（免费账号即可）。
+2. 一个 KV namespace，用来存加密云备份、共享房间和快捷指令收件箱；后面创建。
+3. 可选：GitHub 账号。想用「Git push 后自动部署」就选方案二。
+4. 可选：DeepSeek API Key。只给识图/账房用，不填不影响记账。
 
-## 2. 方案 A：Cloudflare Pages 直接上传（最快）
+## 方案一：Cloudflare 控制台上传（推荐给普通部署者）
 
-### 2.1 准备
+这是最直接的方式，不需要 Git，也不需要本地环境。
 
-1. 注册 / 登录 [Cloudflare](https://dash.cloudflare.com/)。
-2. 准备本仓库的发布包 `cloudflare-pages-v5.1.0-sync.zip`，或把源码目录打成 zip。
-3. 确认 zip 的**根目录**直接包含 `index.html`、`_worker.js`、`_routes.json`、`assets/`，不要多套一层文件夹。
+1. 在 GitHub 仓库点 **Code → Download ZIP**，解压。
+2. 打开 Cloudflare Dashboard → **Workers & Pages** → **Create application** → **Pages** → **Upload assets**。
+3. 项目名随便取，例如 `my-ledger`；把解压后的**整个文件夹**拖进上传框（里面应能看到 `index.html`、`_worker.js`、`_routes.json`、`_headers`），点 **Deploy site**。
+4. 第一次部署完成后，先打开 `https://<项目名>.pages.dev`，确认静态页面能正常打开。
+5. 创建 KV：左侧 **Workers & Pages → KV → Create namespace**（新版界面也可能在 **Storage & Databases → KV**），名字例如 `ledger-kv`。
+6. 绑定 KV：回到你的 Pages 项目 → **Settings → Functions → KV namespace bindings → Add**（新版界面也可能写作 **Settings → Bindings**）。
+   - **Variable name** 必须填 `LEDGER_KV`（大小写一致）。
+   - **KV namespace** 选择刚创建的 `ledger-kv`。
+   - 保存。
+7. 让绑定生效：进入 **Deployments**，对最新一次部署点右侧 `...` → **Retry deployment**；或者重新上传一次同一份文件。
+8. 再打开 `https://<项目名>.pages.dev`，按下面的「部署后自检」确认接口已经工作。
 
-### 2.2 创建 Pages 项目
+> 注意：只上传 `index.html` 不够，`_worker.js`、`_routes.json`、`_headers` 必须一起在项目根目录，否则云同步、共享合账和快捷指令接口不会工作。
 
-1. 打开 **Workers & Pages**。
-2. 点击 **Create** → **Pages** → **Upload assets**。
-3. 项目名填 `lengshao-ledger`（或你自己的名字）。
-4. 把 zip 拖进上传框，点击 **Deploy**。
-5. 首次部署完成后会得到 `https://<项目名>.pages.dev`。
+## 方案二：GitHub 连接 Cloudflare Pages（自动更新）
 
-### 2.3 绑定 KV（共享账本 / 云同步必需）
+适合想持续维护、每次 push 自动部署的开发者。
 
-没有 KV 时，页面仍可本地记账，但云同步会返回 `KV_NOT_BOUND`。
+1. Fork 本仓库，或把代码推到自己的 GitHub 仓库。
+2. Cloudflare Dashboard → **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**，授权并选择仓库。
+3. 构建设置：
+   - **Production branch**：`main`
+   - **Framework preset**：`None`
+   - **Build command**：留空
+   - **Build output directory**：`.`（仓库根目录）
+4. 点 **Save and Deploy**。第一次构建完成后，按方案一的第 5–7 步创建并绑定 `LEDGER_KV`。
+5. 以后每次 push 到 `main`，Cloudflare 会自动重新部署。
 
-1. 左侧 **Storage & Databases** → **KV** → **Create namespace**。
-2. 名称填 `lengshao-ledger-kv`。
-3. 回到 Pages 项目 → **Settings** → **Functions** → **KV namespace bindings**。
-4. 点击 **Add binding**：
-   - **Variable name**：`LEDGER_KV`（必须完全一致，区分大小写）
-   - **KV namespace**：选择刚创建的命名空间
-5. 保存后回到 **Deployments**，对最新部署点 **Retry deployment**，让绑定生效。
+不要把 `.dev.vars`、`.env`、API Key 或任何账号凭据提交到仓库；`.gitignore` 已经忽略了常见的本地配置。
 
-### 2.4 验证
+## 方案三：Wrangler CLI（开发者）
 
-打开：
-
-```text
-https://<项目名>.pages.dev/
-```
-
-在「设置 → 数据 → 双人共享账本」创建一个房间，再打开「进入共享合账」。如果能看到共享表单，说明静态资源正常；如果同步报错，按第 7 节排查。
-
----
-
-## 3. 方案 B：GitHub Fork + Cloudflare Pages（推荐长期维护）
-
-这是“代码放 GitHub、Cloudflare 自动构建”的标准做法。Cloudflare 不要求仓库里有 `package.json`，本项目是纯静态文件 + 根目录 `_worker.js`。
-
-### 3.1 Fork 或新建仓库
-
-**方式一：Fork 原仓库**
-
-1. 打开 `https://github.com/yuntunovo/lengshao-ledger`。
-2. 右上角 **Fork** → 选择自己的账号 → **Create fork**。
-3. 建议保留仓库名 `lengshao-ledger`。
-
-**方式二：把自己的代码推上去**
+需要 Node.js 20+。Wrangler 负责上传，KV 绑定仍在 Cloudflare 控制台完成。
 
 ```bash
-git init
-git add .
-git commit -m "feat: 私房账本 v5.1.0"
-git branch -M main
-git remote add origin https://github.com/<你的用户名>/lengshao-ledger.git
-git push -u origin main
-```
-
-### 3.2 在 Cloudflare 连接 GitHub
-
-1. 登录 Cloudflare Dashboard。
-2. 进入 **Workers & Pages** → **Create** → **Pages** → **Connect to Git**。
-3. 第一次使用时，Cloudflare 会请求 GitHub 授权；只授权你准备部署的仓库即可。
-4. 选择仓库 `lengshao-ledger`，点击 **Begin setup**。
-
-### 3.3 构建设置（重点）
-
-本项目没有打包步骤，所以构建设置要“空着”：
-
-| 字段 | 填写 |
-|---|---|
-| Project name | `lengshao-ledger` |
-| Production branch | `main` |
-| Framework preset | `None` |
-| Build command | 留空，或填 `exit 0` |
-| Build output directory | `.`（有些界面写作 `/`） |
-| Root directory | `/`（留空也可以） |
-
-不要填 `npm run build`，仓库没有这个脚本；填了会构建失败。
-
-`_worker.js` 必须位于**仓库根目录**，Cloudflare Pages 会自动把它识别为 Advanced Mode Worker。`_routes.json` 也在根目录，用来限制哪些路径进入 Worker。
-
-### 3.4 首次部署
-
-1. 点击 **Save and Deploy**。
-2. 等待构建日志出现 `Success: Your site was deployed!`。
-3. 打开 `https://<项目名>.pages.dev`。
-4. 如果页面 404，检查 **Build output directory** 是否填了 `.`，以及根目录是否有 `index.html`。
-
-### 3.5 绑定 KV
-
-同方案 A 的 2.3 节：
-
-- 创建 KV namespace：`lengshao-ledger-kv`
-- Pages 项目 → **Settings** → **Functions** → **KV namespace bindings**
-- 变量名：`LEDGER_KV`
-- 选择命名空间
-- 重新部署一次
-
-> 绑定名必须是 `LEDGER_KV`。仓库里没有、也不应该出现你的真实 KV ID、账号 ID 或 API Key。
-
-### 3.6 自动部署与更新
-
-连接 Git 后，每次推送到 `main` 都会自动触发部署：
-
-```bash
-git add .
-git commit -m "fix: 修复共享账本结算"
-git push origin main
-```
-
-Cloudflare 构建完成后，生产地址自动更新。浏览器端 Service Worker 会缓存旧资源，刷新后如果仍是旧版本：
-
-1. 关闭所有账本标签页再打开；
-2. 或在浏览器开发者工具 → Application → Service Workers → Unregister；
-3. 或直接访问 `https://<项目名>.pages.dev/?v=510` 强制绕过缓存。
-
-### 3.7 自定义域名
-
-1. Pages 项目 → **Custom domains** → **Set up a custom domain**。
-2. 输入你的域名，例如 `ledger.example.com`。
-3. 如果域名已托管在 Cloudflare，会自动添加 CNAME；否则按提示到域名商添加记录。
-4. HTTPS 证书由 Cloudflare 自动签发。
-
-### 3.8 不要做的事
-
-- 不要把 `DEEPSEEK_API_KEY`、Cloudflare API Token、KV ID、账号 ID 写进 `README`、`_worker.js` 或任何提交文件。
-- 不要开启 GitHub Pages 来代替 Cloudflare Pages；它不能运行 `/api/*`。
-- 不要把 `.dev.vars`、`.env`、`node_modules/`、`.wrangler/` 提交到仓库。
-
----
-
-## 4. 方案 C：Wrangler CLI
-
-适合本地已安装 Node.js 18+ 的开发者。
-
-```bash
-# 1. 安装 Wrangler
 npm install -g wrangler
-
-# 2. 登录 Cloudflare
 wrangler login
 
-# 3. 创建 Pages 项目（只需一次）
-wrangler pages project create lengshao-ledger --production-branch main
+# 创建 Pages 项目（按提示选择 production branch）
+wrangler pages project create my-ledger
 
-# 4. 创建 KV 命名空间，记下输出里的 id
-wrangler kv namespace create LEDGER_KV
-
-# 5. 在仓库根目录部署
-wrangler pages deploy . --project-name lengshao-ledger --branch main
+# 在仓库根目录上传当前文件
+wrangler pages deploy . --project-name my-ledger
 ```
 
-然后在 Cloudflare Dashboard 给项目绑定 `LEDGER_KV`（步骤同 2.3）。Wrangler 负责上传文件，KV 绑定仍在 Pages 项目设置里完成。
+部署完成后，按方案一的第 5–7 步创建 KV、绑定 `LEDGER_KV` 并重新部署。
 
-更新版本：
+本地只想看前端：
 
 ```bash
-wrangler pages deploy . --project-name lengshao-ledger --branch main
+python3 -m http.server 8080
+# 打开 http://localhost:8080
 ```
 
----
+`file://` 双击 `index.html` 也能用基础记账；但 Service Worker、PWA 安装和 `/api/*` 接口需要 HTTP/HTTPS 环境。
 
-## 5. 双人共享账本怎么用
+## 部署后自检
 
-### 5.1 创建 / 加入
-
-1. 打开账本 → 底部 **设置** → **数据** → **双人 / 闺蜜共享账本**。
-2. 填写：
-   - 房间名：例如 `我们的小窝`
-   - 共享口令：至少 6 位，双方必须一致
-   - 我的昵称：例如 `小冷`
-3. 点 **创建 / 加入合账**。
-4. 把房间名和口令发给对方；对方在同一个页面填入相同房间名和口令，昵称填自己的。
-5. 双方都加入后，主页顶部会出现 **切换合账**。
-
-### 5.2 记一笔共同花销
-
-在共享视图里填写：
-
-- 项目：`火锅`
-- 金额：`100`
-- 谁付款：`我付款` 或 `对方付款`
-- 分摊：`AA 平摊` / `我全额承担` / `对方全额承担` / `按比例分摊`
-- 日期
-- 比例分摊时填写“我承担 %”
-
-保存后会立即计算：
-
-- 我垫付多少
-- 我应承担多少
-- 对方应补 / 我应补多少
-
-### 5.3 修改、删除、结算
-
-- 每条记录右侧有 **改** 和 **×**。
-- **结算**区域支持：
-  - 输入金额 + 选择“我转给对方 / 对方转给我” → 记结算
-  - **一键结清**：按当前差额自动生成结算记录
-- 支持部分结算：结算后仍会显示剩余差额。
-- **导出 CSV**：导出当前房间全部共同消费和结算记录。
-
-### 5.4 同步与防覆盖
-
-共享数据采用“逐条合并 + 版本冲突检测”：
-
-1. 每次打开 / 手动同步，先拉取云端密文。
-2. 按每条记录的 `updatedAt` 合并本地与云端，删除用墓碑标记。
-3. 推送时携带上次云端版本；如果对方刚改过，服务端返回 `409 CONFLICT`，客户端重新拉取、合并、再推送。
-
-所以两台设备同时记账不会简单地把对方整包覆盖。极端同时写入仍可能产生一次重试，页面会提示同步状态。
-
----
-
-## 6. 数据、隐私与密钥
-
-- 账本默认保存在浏览器 `localStorage`，不会自动上传。
-- 云备份与共享房间使用浏览器端 Web Crypto：
-  - PBKDF2-SHA256（100,000 次）
-  - AES-256-GCM
-  - 服务端只保存密文信封与时间戳
-- 共享房间只保存 `roomHash`，不保存房间名和口令。
-- DeepSeek 识图密钥由用户在设置或 iOS 快捷指令中填写，**不写入源码、不提交仓库**。
-- 项目没有统计脚本、广告脚本或第三方埋点。
-- 清除浏览器站点数据会删除本地账本；请先用「导出 JSON 备份」留底。
-
----
-
-## 7. 常见问题
-
-### 7.1 页面能开，但同步报 `KV_NOT_BOUND`
-
-原因：Pages 项目没有绑定名为 `LEDGER_KV` 的 KV。
-
-处理：Settings → Functions → KV namespace bindings，添加 `LEDGER_KV`，然后重新部署。
-
-### 7.2 同步报 `云同步接口返回 501`
-
-原因通常不是生产接口坏了，而是你正在用普通静态服务器预览，例如 `python -m http.server`、VS Code Live Server、GitHub Pages。它们不支持 POST `/api/shared`。
-
-处理：部署到 Cloudflare Pages，或本地用完整 Worker 环境（Wrangler）测试。
-
-### 7.3 `/api/shared` 返回 404
-
-检查：
-
-- `_worker.js` 是否在仓库根目录；
-- `_routes.json` 是否在根目录；
-- Cloudflare 项目是否识别为 Pages（不是纯静态托管）；
-- 是否误开了 GitHub Pages。
-
-### 7.4 页面白屏 / 仍是旧版本
-
-1. 强制刷新：`Ctrl/Cmd + Shift + R`。
-2. 关闭所有账本标签页，再打开。
-3. 开发者工具 → Application → Service Workers → Unregister。
-4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.1.0`，并且 `assets/v5.1.0/` 文件已上传。
-
-### 7.5 共享账本显示“等待对方加入”
-
-对方需要用**相同房间名 + 相同口令**加入；昵称可以不同。双方都加入后，成员栏会显示两个昵称。
-
-### 7.6 结算后差额不对
-
-先检查每条记录的“谁付款”和“分摊方式”：
-
-- `我全额承担`：我承担 100%，对方 0%
-- `对方全额承担`：对方承担 100%，我 0%
-- `按比例分摊`：按“我承担 %”拆分
-- `AA`：各 50%
-
-结算记录会反向冲抵净额；如果仍有疑问，导出 CSV 对照。
-
----
-
-## 8. 目录结构
-
-```text
-.
-├── index.html                 # 应用入口
-├── _worker.js                 # Cloudflare Pages Advanced Mode Worker
-├── _routes.json               # Worker 路由
-├── _headers                   # 缓存与安全响应头
-├── sw.js                      # Service Worker
-├── manifest.webmanifest       # PWA 清单
-├── assets/v5.1.0/
-│   ├── app.js                 # 主程序与共享账本 UI
-│   ├── style.css              # 样式
-│   ├── changelog.json         # 应用内更新记录
-│   └── lib/
-│       ├── catalog.js         # 分类 / 钱袋词表
-│       ├── parse.js           # 自然语言解析
-│       ├── calc.js            # 余额与统计
-│       ├── sync.js            # 加密与同步
-│       ├── shared.js          # 共享账本合并 / 结算核心
-│       └── features.js        # 冷静期、雷达、识图等
-├── LICENSE                    # GPL-3.0
-├── NOTICE                     # 版权与 SPDX 声明
-└── README.md
-```
-
----
-
-## 9. 开发与回归
-
-把源码目录作为静态站点打开即可；不需要构建。
+把 `YOUR-PROJECT` 换成你的 Pages 项目名；如果绑定了自定义域名，把 `DOMAIN` 换成完整地址：
 
 ```bash
-# 语法检查
-node --check assets/v5.1.0/app.js
-node --check assets/v5.1.0/lib/parse.js
-node --check assets/v5.1.0/lib/shared.js
+DOMAIN="https://YOUR-PROJECT.pages.dev"
 
-# 本地静态预览（只测页面，不测 /api）
-python3 -m http.server 8788
+# 1) 检查 Worker 和 KV 是否都生效
+curl -i "$DOMAIN/api/sync"
+
+# 预期：HTTP 400，JSON 里是 {"error":"INVALID_VAULT"}
+# 如果返回 503 / KV_NOT_BOUND：LEDGER_KV 没绑定或没有重新部署
+# 如果返回首页 HTML 或 404：_worker.js / _routes.json 没上传到根目录
+
+# 2) 检查快捷指令收件箱路由
+curl -i -X POST "$DOMAIN/api/inbox" \
+  -H 'Content-Type: application/json' -d '{}'
+
+# 预期：HTTP 401，提示还没填专属密钥（token）
 ```
 
-共享账本核心可以单独测试：
+这两条都通过，说明 Pages、Worker 和 KV 已经连通。之后打开账本 → 设置 → 数据，注册账号即可测试加密云备份。
 
-```bash
-node - <<'NODE'
-const S = require('./assets/v5.1.0/lib/shared.js');
-const data = {
-  items: [{
-    id: 'x', kind: 'exp', note: '火锅', amount: 100,
-    payerId: 'me', split: 'aa', date: '2026-12-05', updatedAt: 1
-  }],
-  members: {
-    me: { id: 'me', nick: '小冷', updatedAt: 1 },
-    you: { id: 'you', nick: '小暖', updatedAt: 1 }
-  }
-};
-console.log(S.computeSettlement(data.items, 'me', data));
-NODE
-```
+## 可选：DeepSeek 识图与账房
 
-预期净额为 `50`（对方应转给我 50）。
+- 在账本的「设置 → 账房」里填入自己的 DeepSeek API Key；Key 只保存在当前浏览器的 `localStorage`，不会写进本仓库或 KV。
+- 前端直接请求 `https://api.deepseek.com`；Worker 只在 iOS 快捷指令识图时转发 Key，不把 Key 写入 KV。
+- 不填 Key 时，记账、预算、洞察、导出、PWA 等本地功能仍然可用；识图和账房对话会不可用。
+- iOS 快捷指令里的 `apiKey` 会保存在快捷指令配置中，请只在自己的手机上使用。
 
----
+## 自定义成你自己的账本
 
-## 10. 许可证
+- **应用名**：改 `manifest.webmanifest` 的 `name` / `short_name`，以及 `index.html` 的标题和启动页文案。
+- **图标**：替换 `icon.svg`、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`。
+- **字体**：`index.html` 默认从 `miaoda.feishu.cn` / `sf3-scmcdn-cn.feishucdn.com` 加载 Plus Jakarta Sans 和 Quicksand。要完全自托管，把字体文件放进仓库、改掉字体引用，并同步收紧 `_headers` 里的 CSP `font-src` / `style-src`。
+- **页脚署名/示例昵称**：在 `index.html` 里搜索「Created by」和示例占位文字即可替换。
+- **分享兜底地址**：`assets/v5.0.0/lib/features.js` 里有两处 `https://lengshao-ledger.pages.dev/`，是 `file://` 打开时的分享兜底；部署到自己的域名后建议改成你的域名。
+- **升级版本**：不要直接覆盖 `assets/v5.0.0/` 里的同名文件。`_headers` 对 `/assets/*` 设置了一年 `immutable` 缓存，正确做法是新建 `assets/v5.0.1/` 并同步修改 `index.html` 和 `sw.js` 的缓存版本。
 
-本项目采用 **GNU General Public License v3.0 only**（`GPL-3.0-only`）。
+换域名前，如果旧站已有账本，先在「设置 → 数据」导出 JSON，再到新站导入；`localStorage` 按域名隔离，不会自动跟着域名走。
 
-你可以自由运行、研究、修改和分发，但分发修改版时必须按 GPL-3.0 公开对应源代码，并保留版权与许可证声明。完整条款见 [LICENSE](./LICENSE)。
+## 隐私与公开文件检查
 
-Copyright (C) 2026 冷少。
+本仓库在公开前做了文本和图片元数据检查：
+
+- 不包含 Cloudflare Account ID、KV Namespace ID、API Token、Wrangler 凭据、`.dev.vars` 或 `.env`。
+- 不包含 DeepSeek API Key、账号密码、用户账本数据、手机号或邮箱。
+- `_worker.js` 只有接口逻辑；`LEDGER_KV` 是 Cloudflare 的绑定名，不是密钥。
+- 原作者的部署记录、内部账号/KV 文档没有放进仓库。
+- 根目录的第三方域名校验文件已移除；它不是账本运行所需。若你要验证自己的域名，请按对应平台要求，在你的 Cloudflare 站点根目录添加你自己的校验文件。
+- 保留的公开信息只有项目名、原作者署名、演示站地址和 MIT 版权声明。
+
+如果你 Fork 后要公开自己的版本，建议再搜一遍 `API_KEY`、`token`、`Account ID`、`KV` 等关键词，并确认没有把 `.dev.vars` 提交上去。
+
+## License
+
+本项目使用 **MIT License**，详见 [LICENSE](LICENSE)。
+
+你可以自由使用、修改、分发和商用，但需要保留原版权声明和许可证文本。版权归原作者所有。

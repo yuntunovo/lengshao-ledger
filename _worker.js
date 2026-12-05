@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.1.0
+ * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.0.0
  * - POST /api/sync  : 账号注册/登录/快照列表/上传(最多保留3份自动删过期)/拉取/快捷指令密钥与收件箱拉取
  * - POST /api/inbox : iOS 快捷指令静默入账接口（文字记账 / 背点三下截图直连 DeepSeek 识图入队，零网页跳转）
  * - GET/PUT /api/sync : 保留旧版单口令 (X-Vault-Id) 兼容
@@ -441,19 +441,6 @@ async function handleSharedRoom(request, env) {
       return jsonResp({ error: 'BAD_ENVELOPE', message: '加密信封格式不正确。' }, 400, request);
     }
     const now = new Date().toISOString();
-    const prevRaw = await env.LEDGER_KV.get(key);
-    let prev = null;
-    if (prevRaw) {
-      try { prev = JSON.parse(prevRaw); } catch (e) { prev = null; }
-    }
-    const base = String(body.baseUpdatedAt || '').trim();
-    if (prev && base && prev.updatedAt && base !== prev.updatedAt) {
-      return jsonResp({
-        error: 'CONFLICT',
-        message: '共享账本已被对方更新，请先同步合并。',
-        updatedAt: prev.updatedAt
-      }, 409, request);
-    }
     const stored = JSON.stringify({ v: 1, salt: envObj.salt, iv: envObj.iv, ct: envObj.ct, updatedAt: now });
     await env.LEDGER_KV.put(key, stored);
     return jsonResp({ ok: true, updatedAt: now, bytes: stored.length }, 200, request);
