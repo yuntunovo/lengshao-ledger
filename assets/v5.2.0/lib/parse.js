@@ -55,8 +55,11 @@ function chAliasOK(low,h){
   if(h.a.length!==1) return true;
   if(h.a!=='卡') return true;
   var prev=low.charAt(h.pos-1), next=low.charAt(h.pos+1);
+  /* 「信用卡/储蓄卡/借记卡」里的卡不是独立钱袋词，别把分类词拆坏 */
+  if(h.pos>=2&&/信用|储蓄|借记/.test(low.slice(h.pos-2,h.pos))) return false;
   if(/[\u4e00-\u9fa5]/.test(next)&&'里上内面'.indexOf(next)<0) return false;
   if(/[\u4e00-\u9fa5]/.test(prev)&&'刷用走拿'.indexOf(prev)<0) return false;
+  if(prev==='用') return false;
   return true;
 }
 /* 找出句子里所有钱袋词，按出现位置取不重叠的最长别名：银行卡转微信 → bank、wechat */
@@ -229,11 +232,12 @@ function parseText(text){
     }
   }
 
-  var setWord=/(还有|还剩|剩)/.test(body);
+  var setWord=/(还有|还剩|剩|里有|里面有|里还有|里剩|里\s*\d|零钱有|零钱里有|零钱\s*\d|卡有\s*\d|微信有\s*\d|支付宝有\s*\d|现金有\s*\d|账户有\s*\d|钱包有\s*\d|余额有|余额为|余额是|余额\s*\d|余额改成|余额改为|余额设为|余额调成|余额调到|余额校准|校准为|校准成|改成余额)/.test(body);
   var addWord=/(加|多|补记)/.test(body);
   var balanceWord=setWord||addWord;
   var fuelPhrase=/(?:加|多)(?:了)?\s*\d+(?:\.\d+)?\s*(?:块|元|块钱)?\s*(?:油|气)(?!画|球)/.test(body);
-  var expGuard=/(花|付|买|扣|消费|支出|请客|缴|加油|加气|油费|水费|电费|燃气|话费|电话费|宽带|充电|打车|滴滴|出租|地铁|公交|外卖|吃饭|餐费|房租|还款)/.test(body)
+  var bodyNoPay=body.replace(/支付宝|财付通|云闪付|微信支付/g,' ');
+  var expGuard=/(花|付|买|扣|消费|支出|请客|缴|加油|加气|油费|水费|电费|燃气|话费|电话费|宽带|充电|打车|滴滴|出租|地铁|公交|外卖|吃饭|餐费|房租|还款)/.test(bodyNoPay)
     || fuelPhrase;
   var addToCh=!!usedCh && !expGuard && (balanceWord||addWord);
   var incHits=0, expHits=0;
@@ -311,6 +315,8 @@ function parseText(text){
   if(dir==='repay_in') catId='repay';
   if(dir==='lend') catId='other';
   if(dir==='repay_out') catId='other';
+  /* 信用卡/花呗/白条/借呗的还款统一落到「还信用账单」，别被钱袋别名拆成其他 */
+  if(/还(?:花呗|信用卡|白条|借呗)|(?:花呗|信用卡|白条|借呗)(?:还款|还)/.test(body)){ catId='csrepay'; catWord=null; catStrong=false; }
   if(type==='adjust'){ catId='other'; catWord=null; catStrong=false; }
   var adjustMode=null;
   if(type==='adjust') adjustMode=setWord?'set':'add';
@@ -343,6 +349,7 @@ function parseText(text){
   note=note.replace(/再记一下|记一下|还有|再加|剩下|补记|[块钱]/g,' ').replace(/^加|加$/g,' ').replace(/^\s*了\s*/,'');
   if(!(person&&person.indexOf('元')>=0)) note=note.replace(/元/g,' ');
   note=note.replace(/\s+/g,' ').trim().slice(0,14);
+  if(type==='adjust') note='';
 
   if(!usedCh){
     chId=(cfg.getDefaultCh?cfg.getDefaultCh(type):'bank')||'bank';
