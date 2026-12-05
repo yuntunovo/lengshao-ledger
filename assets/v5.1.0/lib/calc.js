@@ -23,6 +23,9 @@ function create(cfg){
       if(it.date.slice(0,7)>ym) return;
       if(typeof bbz[it.id]==='number') total+=bbz[it.id];
     });
+    (state.bbzManual||[]).forEach(function(r){
+      if(r&&r.date&&r.date.slice(0,7)<=ym&&typeof r.amount==='number') total+=r.amount;
+    });
     (state.bbzOut||[]).forEach(function(r){
       if(r&&r.date&&r.date.slice(0,7)<=ym&&typeof r.amount==='number') total-=r.amount;
     });
@@ -34,6 +37,9 @@ function create(cfg){
       if(!it.date||it.type!=='exp'||it.ch!=='alipay') return;
       if(it.date.slice(0,7)!==ym) return;
       if(typeof bbz[it.id]==='number') total+=bbz[it.id];
+    });
+    (state.bbzManual||[]).forEach(function(r){
+      if(r&&r.date&&r.date.slice(0,7)===ym&&typeof r.amount==='number') total+=r.amount;
     });
     (state.bbzOut||[]).forEach(function(r){
       if(r&&r.date&&r.date.slice(0,7)===ym&&typeof r.amount==='number') total-=r.amount;
@@ -52,6 +58,9 @@ function create(cfg){
     (state.items||[]).forEach(function(it){
       if(!it.date||it.date>date||it.type!=='exp'||it.ch!=='alipay') return;
       if(typeof bbz[it.id]==='number') total+=bbz[it.id];
+    });
+    (state.bbzManual||[]).forEach(function(r){
+      if(r&&r.date&&r.date<=date&&typeof r.amount==='number') total+=r.amount;
     });
     (state.bbzOut||[]).forEach(function(r){
       if(r&&r.date&&r.date<=date&&typeof r.amount==='number') total-=r.amount;

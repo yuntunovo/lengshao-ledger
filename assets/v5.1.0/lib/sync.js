@@ -104,7 +104,10 @@ var LedgerSync=(function(){
     if(!res.ok){
       var msg=(data&&data.message)||('云同步接口返回 '+res.status);
       if(res.status===404&&(!data||!data.error)) msg='当前站点尚未开通云同步服务。';
-      throw new Error(msg);
+      var err=new Error(msg);
+      err.status=res.status;
+      err.code=(data&&data.error)||'HTTP_'+res.status;
+      throw err;
     }
     return data;
   }
@@ -175,11 +178,11 @@ var LedgerSync=(function(){
     var txt=await decryptText(res.envelope,r.encSecret);
     return {empty:false,data:JSON.parse(txt),updatedAt:res.envelope.updatedAt||''};
   }
-  async function sharedPush(endpoint,roomName,passphrase,dataObj){
+  async function sharedPush(endpoint,roomName,passphrase,dataObj,baseUpdatedAt){
     var url=(endpoint||'/api/shared').trim()||'/api/shared';
     var r=await deriveRoom(roomName,passphrase);
     var env=await encryptText(JSON.stringify(dataObj),r.encSecret);
-    return await postApi(url,{action:'push',roomHash:r.roomHash,envelope:env});
+    return await postApi(url,{action:'push',roomHash:r.roomHash,envelope:env,baseUpdatedAt:baseUpdatedAt||''});
   }
   return {
     deriveCreds:deriveCreds,

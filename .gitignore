@@ -4,4 +4,10 @@ Thumbs.db
 node_modules/
 .wrangler/
 .dev.vars
+.env
+.env.*
+!.env.example
 *.local
+*.zip
+.work-*/
+test-results/
