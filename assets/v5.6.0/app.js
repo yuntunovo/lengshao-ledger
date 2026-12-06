@@ -749,6 +749,7 @@ function renderList(){
       +(badge?'<span class="dchip '+badge.cls+'">'+badge.text+'</span>':'')
       +'<span class="txt">'+txt+'</span></span></div>'
       +amt
+      +'<button class="row-edit-pc" type="button" data-edit="'+it.id+'" title="编辑此账目" aria-label="编辑">改</button>'
       +'<button class="del" type="button" data-del="'+it.id+'" aria-label="删除">×</button>'
       +'<div class="row-swipe-acts">'
       +'<button class="row-sw-edit" type="button" data-edit="'+it.id+'">编辑</button>'
@@ -2273,15 +2274,30 @@ function bindAI(){
     if(qi&&qi.value){ qi.value=''; qi.blur(); return; }
     if(document.activeElement&&document.activeElement.blur&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) document.activeElement.blur();
   });
-  /* PC：N 聚焦记账，Esc 清空或关面板；手机上 N 不干扰输入 */
+  /* PC：N 聚焦记账，/ 聚焦搜索，⌘K/Ctrl+K 呼出或收起账房，Esc 清空或关面板 */
   document.addEventListener('keydown',function(e){
-    if(e.key!=='n'&&e.key!=='N') return;
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&(e.key==='k'||e.key==='K')){
+      e.preventDefault();
+      openSheet(!document.body.classList.contains('sheeting'));
+      return;
+    }
     if(e.ctrlKey||e.metaKey||e.altKey) return;
     var ae=document.activeElement;
     if(ae&&(/INPUT|TEXTAREA|SELECT/.test(ae.tagName)||ae.isContentEditable)) return;
     if(document.body.classList.contains('sheeting')) return;
-    e.preventDefault();
-    var qi=$('quickInput'); if(qi){ qi.focus(); try{ qi.select(); }catch(err){} }
+    if(e.key==='/'){
+      e.preventDefault();
+      var si=$('searchInput'); if(si){ si.focus(); try{ si.select(); }catch(err){} }
+      return;
+    }
+    if(e.key==='n'||e.key==='N'){
+      e.preventDefault();
+      if(document.body.getAttribute('data-view')==='settings'&&window.__setAppView) window.__setAppView('book');
+      var qi=$('quickInput'); if(qi){ qi.focus(); try{ qi.select(); }catch(err){} }
+    }
+  });
+  if($('aiKey')) $('aiKey').addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); if($('aiSaveCfg')) $('aiSaveCfg').click(); }
   });
   $('aiClear').addEventListener('click',function(){
     chatLog=[]; aiHistory=[]; saveChat();
@@ -2291,7 +2307,7 @@ function bindAI(){
   });
   $('aiSend').addEventListener('click',function(){sendChat($('aiInput').value);});
   $('aiInput').addEventListener('keydown',function(e){
-    if(e.key==='Enter'){e.preventDefault();sendChat($('aiInput').value);}
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendChat($('aiInput').value);}
   });
   /* 键盘弹起时把最新消息留在可视区 */
   $('aiInput').addEventListener('focus',function(){
@@ -3122,7 +3138,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.4.2/lib/sync.js';
+      s.src='assets/v5.6.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3882,7 +3898,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.4.2'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.6.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -4008,8 +4024,22 @@ function bindAI(){
       dock.addEventListener('click',function(e){
         var b=e.target.closest('button[data-dock]');
         if(b){
-          setView(b.getAttribute('data-dock'));
-          if(window.innerWidth<900&&window.scrollTo) window.scrollTo({top:0,behavior:'smooth'});
+          var dv=b.getAttribute('data-dock');
+          setView(dv);
+          if(window.innerWidth>=900){
+            if(dv==='insight'){
+              var rep=$('reportCard')||$('boardCard');
+              if(rep&&window.scrollTo){
+                var rect=rep.getBoundingClientRect();
+                var topY=Math.max(0,(window.scrollY||window.pageYOffset||0)+rect.top-76);
+                window.scrollTo({top:topY,behavior:'smooth'});
+              }
+            }else if(dv==='book'&&window.scrollTo){
+              window.scrollTo({top:0,behavior:'smooth'});
+            }
+          }else if(window.scrollTo){
+            window.scrollTo({top:0,behavior:'smooth'});
+          }
         }
       });
     }
@@ -4240,40 +4270,125 @@ function bindAI(){
     var prevBtn=$('tourPrevBtn'), nextBtn=$('tourNextBtn'), closeBtn=$('tourCloseBtn');
     var launchBtn=$('tourLaunchBtn'), replayBtn=$('replayTourBtn');
     var stepIdx=0, activeHl=null;
-    var STEPS=[
-      {
-        title:'随口就能记一笔',
-        body:'在顶部输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个小按钮还能直接<b>语音记账</b>或<b>上传账单截图</b>自动识别。',
-        view:'book',
-        selector:'#ledgerCard .addbar'
-      },
-      {
-        title:'改账、核对余额和笔笔攒',
-        body:'记错了想改或删？把流水条<b>往左一滑</b>就能编辑。点击各个钱袋里的金额可直接核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存入、删除或转回支付宝。',
-        view:'book',
-        selector:'#wallet'
-      },
-      {
-        title:'看懂钱都花去哪了',
-        body:'点底部<b>「洞察」</b>，每天还能花多少、花销大头、本月结余和月报都会自动算清楚；纠结要不要买的大件还可以先放进「冷静期」缓一缓。',
-        view:'insight',
-        selector:'#boardCard'
-      },
-      {
-        title:'随时喊「账房」帮你查账',
-        body:'点右下角<b>「账房」</b>可以像聊天一样查账、改账或贴图（在「设置 → 账房」里填好自己的 DeepSeek 密钥就能开启）。',
-        view:'book',
-        selector:'#aiFab'
-      },
-      {
-        title:'云端防丢与双人合账',
-        body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后，每次记账都会自动加密备份到云端，换手机不怕丢；下面还能和对象或闺蜜开双人合账。',
-        view:'settings',
-        cfgTab:'account',
-        cfgSec:'cloudSec',
-        selector:'#cloudSec'
+    function detectDeviceMode(){
+      var w=window.innerWidth||390;
+      var fine=false;
+      try{ fine=!!(window.matchMedia&&window.matchMedia('(hover: hover) and (pointer: fine)').matches); }catch(e){}
+      if(w>=1024&&fine) return 'desktop';
+      if(w>=768) return 'tablet';
+      return 'mobile';
+    }
+    function getTourSteps(){
+      var dm=detectDeviceMode();
+      if(dm==='desktop'){
+        return [
+          {
+            title:'键盘随手就能记一笔',
+            body:'在输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。按 <b>N</b> 随时聚焦记账、按 <b>/</b> 搜索，还能直接 <b>Ctrl+V / ⌘V</b> 粘贴账单截图自动入账。',
+            view:'book',
+            selector:'#ledgerCard .addbar'
+          },
+          {
+            title:'鼠标改账、核对余额与笔笔攒',
+            body:'鼠标移到任意流水上点右侧<b>「改」</b>，或直接<b>双击该行</b>即可编辑。点右侧钱袋金额可核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存取或转回。',
+            view:'book',
+            selector:'#wallet'
+          },
+          {
+            title:'实时看板与月度报告',
+            body:'电脑端右侧始终展示实时结余与钱袋看板，点顶部导航<b>「洞察」</b>可直达下方月报与日历热力图，花销大头一目了然。',
+            view:'insight',
+            selector:'#summaryPanel'
+          },
+          {
+            title:'右侧「账房」随时查账',
+            body:'点顶部<b>「账房」</b>或按 <b>⌘K / Ctrl+K</b> 从右侧唤出账房边栏，聊天查账、改账或贴图都顺手（在「设置 → 账房」填入 DeepSeek 密钥即可用）。',
+            view:'book',
+            selector:'#aiFab'
+          },
+          {
+            title:'云端防丢与双人合账',
+            body:'账本默认只存在本机。在左侧边栏点<b>「账户」</b>注册登录后，每次记账自动加密备份到云端，手机电脑随时同步；还能和对象或闺蜜开双人合账。',
+            view:'settings',
+            cfgTab:'account',
+            cfgSec:'cloudSec',
+            selector:'#cloudSec'
+          }
+        ];
       }
-    ];
+      if(dm==='tablet'){
+        return [
+          {
+            title:'随口或点选就能记一笔',
+            body:'在左侧输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个按钮还支持<b>语音记账</b>与<b>上传账单截图</b>。',
+            view:'book',
+            selector:'#ledgerCard .addbar'
+          },
+          {
+            title:'改账、核对余额和笔笔攒',
+            body:'把流水条<b>往左轻轻一滑</b>就能编辑或删除。右侧钱袋点击金额可直接核对余额；支付宝旁的<b>笔笔攒</b>可随时存入、删除或转回支付宝。',
+            view:'book',
+            selector:'#wallet'
+          },
+          {
+            title:'右侧看板与下方月报洞察',
+            body:'平板横屏下右侧实时展示结余和花销占比，点底部<b>「洞察」</b>可直达月报与冷静期，帮你稳住消费节奏。',
+            view:'insight',
+            selector:'#summaryPanel'
+          },
+          {
+            title:'随时喊「账房」帮你查账',
+            body:'点底栏右侧<b>「账房」</b>即可聊天查账、改账或贴图（在「设置 → 账房」填好 DeepSeek 密钥即可开启）。',
+            view:'book',
+            selector:'#aiFab'
+          },
+          {
+            title:'云端防丢与双人合账',
+            body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后自动加密备份到云端，平板手机随时接力记账，也支持双人合账。',
+            view:'settings',
+            cfgTab:'account',
+            cfgSec:'cloudSec',
+            selector:'#cloudSec'
+          }
+        ];
+      }
+      return [
+        {
+          title:'随口就能记一笔',
+          body:'在顶部输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个小按钮还能直接<b>语音记账</b>或<b>上传账单截图</b>自动识别。',
+          view:'book',
+          selector:'#ledgerCard .addbar'
+        },
+        {
+          title:'改账、核对余额和笔笔攒',
+          body:'记错了想改或删？把流水条<b>往左一滑</b>就能编辑。点击各个钱袋里的金额可直接核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存入、删除或转回支付宝。',
+          view:'book',
+          selector:'#wallet'
+        },
+        {
+          title:'看懂钱都花去哪了',
+          body:'点底部<b>「洞察」</b>，每天还能花多少、花销大头、本月结余和月报都会自动算清楚；纠结要不要买的大件还可以先放进「冷静期」缓一缓。',
+          view:'insight',
+          selector:'#summaryPanel'
+        },
+        {
+          title:'随时喊「账房」帮你查账',
+          body:'点右下角<b>「账房」</b>可以像聊天一样查账、改账或贴图（在「设置 → 账房」里填好自己的 DeepSeek 密钥就能开启）。',
+          view:'book',
+          selector:'#aiFab'
+        },
+        {
+          title:'云端防丢与双人合账',
+          body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后，每次记账都会自动加密备份到云端，换手机不怕丢；下面还能和对象或闺蜜开双人合账。',
+          view:'settings',
+          cfgTab:'account',
+          cfgSec:'cloudSec',
+          selector:'#cloudSec'
+        }
+      ];
+    }
+    var STEPS=getTourSteps();
+    window.__getTourDeviceMode=detectDeviceMode;
     function isTourDone(){
       try{ return localStorage.getItem(TOUR_DONE_KEY)==='1'; }catch(e){ return false; }
     }
@@ -4324,6 +4439,7 @@ function bindAI(){
       if(backToBook&&window.__setAppView) window.__setAppView('book');
     }
     function startTour(){
+      STEPS=getTourSteps();
       renderStep(0);
     }
     window.__startGuidedTour=startTour;
@@ -5606,7 +5722,7 @@ if(themeMq){
   }
   $('addBtn').addEventListener('click',addEntry);
   $('quickInput').addEventListener('keydown',function(e){
-    if(e.key==='Enter'){e.preventDefault();addEntry();}
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addEntry();}
   });
   $('tplSave').addEventListener('click',saveCurrentTpl);
   $('tplChips').addEventListener('click',function(e){
@@ -5666,7 +5782,7 @@ if(themeMq){
     buzz(10);
   }
   if(billAddBtn) billAddBtn.addEventListener('click',addBillFromInput);
-  if(billText) billText.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addBillFromInput(); } });
+  if(billText) billText.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); addBillFromInput(); } });
   if($('billList')) $('billList').addEventListener('click',function(e){
     var btn=e.target;
     while(btn&&btn!==this&&!btn.getAttribute('data-bact')) btn=btn.parentNode;
@@ -5743,9 +5859,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.4.2';
-  var VER_LABEL='5.4.2';
-  var VERLOG=[{"v":"5.4.2","t":"教程桌面定位与长目标滚动微调","d":"2026-12-06","pts":["【桌面定位】教程卡只在 1920px 以上宽屏固定在左侧留白区（360px），1366 / 1440 等常见笔记本恢复底部居中，避免压住账本内容。","【长目标滚动】教程第三步洞察栏超过一屏时，滚动后保留 18px 顶部呼吸位，标题和卡片边缘不再贴住视口顶部。"]},{"v":"5.4.1","t":"深浅模式迁入设置、账房即改即用与版本日期校对","d":"2026-12-06","pts":["【设置内切深浅模式】在「设置 → 常规 → 外观与主题」新增「跟随系统 / 浅色 / 深色」切换，与账房顶栏实时联动。","【账房即改即用】模型选择、慢思考、账房性格与自定义人设改为点选/输入即刻生效保存；DeepSeek 密钥右侧提供独立「保存」按钮，不再需要滚到底部点保存。","【版本日期校对】修正历史更新记录中 v5.1.1 / v5.2.0 的日期倒挂问题，后续按标准语义化版本号（主.次.修订）迭代。","【教程展示修复】修正新手教程卡片被主内容层遮挡、第三步洞察高亮缺失；微信/QQ 首次进入时先展示浏览器提示，关闭后自动接上教程，避免底部卡片重叠。"]},{"v":"5.4.0","t":"新手分步教程、设置五分栏整理与微信/QQ 底部直弹引导","d":"2026-12-06","pts":["【微信/QQ 浏览器直弹提示】微信与 QQ 内置浏览器不再显示顶部横幅，改为直接在底部弹出引导卡片，支持「×」本次关闭或「不再提醒」。","【新手分步教程】新增 5 步自动切页新手教程，用大白话介绍记账、改账、洞察、账房与云端防丢，完成或关闭后不再弹出，随时可在「设置 → 关于」重看。","【设置五分栏更清爽】设置页细分为「常规 / 记账 / 账房 / 账户 / 关于」，云同步与共享合账归入「账户」，协议、版本记录、GitHub 开源仓库与新手教程归入「关于」。"]},{"v":"5.3.0","t":"账号二级验证、密码修改迁移与账房跳转修复","d":"2026-12-06","pts":["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。","【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。","【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。","【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]},{"v":"5.2.1","t":"界面回归温润液态玻璃、修复账房飞出与版本记录","d":"2026-12-05","pts":["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。","【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。","【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]},{"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]},{"v":"5.0.1","t":"账房对话稳定性与模型选项清晰化","d":"2026-12-03","pts":["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。","【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。","【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]},{"v":"5.0.0","t":"液态玻璃新生 · 全新架构与智能进化","d":"2026-12-02","pts":["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。","【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。","【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。","【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。","【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。","【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。","【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。","【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]},{"v":"4.1.2","t":"问题修复与识图分类优化","d":"2026-12-01","pts":["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。","【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。","【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]},{"v":"4.1.0","t":"心愿攒钱罐、轻标签与手账长图","d":"2026-12-01","pts":["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。","【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。","【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。","【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。","【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]},{"v":"4.0.5","t":"浮动胶囊设置与预测图修复","d":"2026-12-01","pts":["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。","【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
+  var VER='5.6.0';
+  var VER_LABEL='5.6.0';
+  var VERLOG=[{"v":"5.6.0","t":"桌面专属工作台：主账本 + 侧栏指标 + 四列看板","d":"2026-12-06","pts":["【桌面主界面重构】≥1280px 改为主账本 + 右侧「本月可用 / 本周概览」双卡；下方账户余额、支出构成、本月洞察、冷静期四列并排；月度胶囊与桌面快捷键二列，月报全宽。","【消除长条看板】账本固定为 540px 工作区高度，流水在卡片内滚动；右侧指标卡不再被拉成长条，首屏卡片底边对齐。","【桌面快捷键】新增桌面专属快捷键卡，汇总 N 记账、/ 搜索、⌘K / Ctrl+K 账房、Ctrl+V 贴图和双击改账。","【教程适配】第三步洞察改为定位新的「本月可用」卡；桌面教程卡回到屏幕底部居中，避免压住加宽后的主账本。"]},{"v":"5.5.0","t":"全设备自适应重构：大屏原生布局、键鼠快捷键与分设备新手教程","d":"2026-12-06","pts":["【电脑大屏原生布局】桌面端导航自动升级为顶部居中液态玻璃栏，设置页升级为左右双栏侧边导航，账房升级为右侧滑出边栏，不再像拉宽的手机页面。","【键鼠操作更跟手】电脑端鼠标悬停流水直接显示「改」按钮并支持双击改账；修复中文输入法候选回车误提交问题；新增 / 快速搜索、⌘K / Ctrl+K 呼出账房、密钥框回车直存，并修复桌面端点击「洞察」无响应。","【分设备新手教程】新手教程自动识别手机、平板与电脑，分别给出贴合触屏手势或键鼠快捷键的引导文案。"]},{"v":"5.4.2","t":"教程桌面定位与长目标滚动微调","d":"2026-12-06","pts":["【桌面定位】教程卡只在 1920px 以上宽屏固定在左侧留白区（360px），1366 / 1440 等常见笔记本恢复底部居中，避免压住账本内容。","【长目标滚动】教程第三步洞察栏超过一屏时，滚动后保留 18px 顶部呼吸位，标题和卡片边缘不再贴住视口顶部。"]},{"v":"5.4.1","t":"深浅模式迁入设置、账房即改即用与版本日期校对","d":"2026-12-06","pts":["【设置内切深浅模式】在「设置 → 常规 → 外观与主题」新增「跟随系统 / 浅色 / 深色」切换，与账房顶栏实时联动。","【账房即改即用】模型选择、慢思考、账房性格与自定义人设改为点选/输入即刻生效保存；DeepSeek 密钥右侧提供独立「保存」按钮，不再需要滚到底部点保存。","【版本日期校对】修正历史更新记录中 v5.1.1 / v5.2.0 的日期倒挂问题，后续按标准语义化版本号（主.次.修订）迭代。","【教程展示修复】修正新手教程卡片被主内容层遮挡、第三步洞察高亮缺失；微信/QQ 首次进入时先展示浏览器提示，关闭后自动接上教程，避免底部卡片重叠。"]},{"v":"5.4.0","t":"新手分步教程、设置五分栏整理与微信/QQ 底部直弹引导","d":"2026-12-06","pts":["【微信/QQ 浏览器直弹提示】微信与 QQ 内置浏览器不再显示顶部横幅，改为直接在底部弹出引导卡片，支持「×」本次关闭或「不再提醒」。","【新手分步教程】新增 5 步自动切页新手教程，用大白话介绍记账、改账、洞察、账房与云端防丢，完成或关闭后不再弹出，随时可在「设置 → 关于」重看。","【设置五分栏更清爽】设置页细分为「常规 / 记账 / 账房 / 账户 / 关于」，云同步与共享合账归入「账户」，协议、版本记录、GitHub 开源仓库与新手教程归入「关于」。"]},{"v":"5.3.0","t":"账号二级验证、密码修改迁移与账房跳转修复","d":"2026-12-06","pts":["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。","【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。","【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。","【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]},{"v":"5.2.1","t":"界面回归温润液态玻璃、修复账房飞出与版本记录","d":"2026-12-05","pts":["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。","【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。","【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]},{"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]},{"v":"5.0.1","t":"账房对话稳定性与模型选项清晰化","d":"2026-12-03","pts":["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。","【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。","【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]},{"v":"5.0.0","t":"液态玻璃新生 · 全新架构与智能进化","d":"2026-12-02","pts":["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。","【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。","【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。","【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。","【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。","【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。","【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。","【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]},{"v":"4.1.2","t":"问题修复与识图分类优化","d":"2026-12-01","pts":["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。","【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。","【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]},{"v":"4.1.0","t":"心愿攒钱罐、轻标签与手账长图","d":"2026-12-01","pts":["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。","【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。","【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。","【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。","【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]},{"v":"4.0.5","t":"浮动胶囊设置与预测图修复","d":"2026-12-01","pts":["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。","【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -5788,7 +5904,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.4.2/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.6.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');

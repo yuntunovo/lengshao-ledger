@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.4.2/style.css">
+<link rel="stylesheet" href="assets/v5.6.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -192,7 +192,7 @@
           <b>常用写法：</b>日常消费「奶茶 15 微信」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借出/收回「借张三 200」「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
         </div>
       </div>
-      <p class="kbdhint">电脑端：按 N 聚焦输入，Esc 清空或关闭，Enter 记账</p>
+      <p class="kbdhint">电脑端：N 记账 · / 搜索 · ⌘K/Ctrl+K 账房 · 双击流水改账 · Ctrl+V 贴图</p>
       <div class="tplbar" id="tplBar">
         <span class="tpllabel">记账模板</span>
         <div class="tplchips" id="tplChips" aria-label="常用记账模板"></div>
@@ -222,7 +222,7 @@
     </section>
 
     <aside class="board card anim" id="boardCard">
-      <div class="panel">
+      <div class="panel" id="summaryPanel">
         <p class="eyebrow" id="availLabel">本月可用</p>
         <p class="big" id="availBig"><span class="cur">¥</span><span id="availNum">0</span></p>
         <p class="subline" id="dailyLine">日均可用 <b>¥0</b></p>
@@ -236,13 +236,13 @@
         <p class="budgetnote" id="budgetNote" hidden></p>
       </div>
 
-      <div class="panel">
+      <div class="panel" id="accountsPanel">
         <h2 class="sec">账户余额</h2>
         <ul class="wallet" id="wallet"></ul>
         <p class="wnote" id="donateNote"></p>
       </div>
 
-      <div class="panel">
+      <div class="panel" id="spendingPanel">
         <h2 class="sec">支出构成</h2>
         <div class="donutwrap">
           <div class="donut" id="donut">
@@ -252,7 +252,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" id="truthPanel">
         <h2 class="sec">本月洞察</h2>
         <div class="truth"><ul id="truth"></ul></div>
       </div>
@@ -321,7 +321,18 @@
       </div>
     </aside>
 
-    <section class="report card anim">
+    <section class="desktop-shortcuts card anim" id="desktopShortcuts" aria-label="桌面快捷操作">
+      <div class="dsc-head"><h2>桌面快捷操作</h2><span>键盘和鼠标配合，记账更快</span></div>
+      <div class="dsc-grid">
+        <div class="dsc-item"><kbd>N</kbd><span>聚焦记账</span></div>
+        <div class="dsc-item"><kbd>/</kbd><span>搜索账目</span></div>
+        <div class="dsc-item"><kbd>⌘K</kbd><span>呼出账房</span></div>
+        <div class="dsc-item"><kbd>Ctrl V</kbd><span>粘贴账单</span></div>
+      </div>
+      <p class="dsc-note">双击任意流水直接改账；鼠标悬停行尾也能点「改」。</p>
+    </section>
+
+    <section class="report card anim" id="reportCard">
       <div class="rhead">
         <div>
           <h2 id="rTitle">收支月报</h2>
@@ -508,7 +519,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.4.2">v5.4.2</span>
+      <span class="vver" id="vVer" data-ver="v5.6.0">v5.6.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -516,7 +527,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.4.2</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.6.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1142,14 +1153,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.4.2/lib/catalog.js"></script>
-<script defer src="assets/v5.4.2/lib/parse.js"></script>
-<script defer src="assets/v5.4.2/lib/calc.js"></script>
-<script defer src="assets/v5.4.2/lib/theme.js"></script>
-<script defer src="assets/v5.4.2/lib/features.js"></script>
-<script defer src="assets/v5.4.2/lib/shared.js"></script>
-<script defer src="assets/v5.4.2/lib/backup.js"></script>
-<script defer src="assets/v5.4.2/app.js"></script>
+<script defer src="assets/v5.6.0/lib/catalog.js"></script>
+<script defer src="assets/v5.6.0/lib/parse.js"></script>
+<script defer src="assets/v5.6.0/lib/calc.js"></script>
+<script defer src="assets/v5.6.0/lib/theme.js"></script>
+<script defer src="assets/v5.6.0/lib/features.js"></script>
+<script defer src="assets/v5.6.0/lib/shared.js"></script>
+<script defer src="assets/v5.6.0/lib/backup.js"></script>
+<script defer src="assets/v5.6.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

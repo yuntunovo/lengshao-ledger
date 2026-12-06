@@ -1178,3 +1178,252 @@ html[data-theme="dark"] .tour-card{background:color-mix(in srgb,var(--sheet-hi) 
 .ai-key-save{flex:0 0 auto;min-width:68px;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:linear-gradient(135deg,var(--rose-deep),var(--rose));color:#FFF8F9;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .14s,background .18s}
 .ai-key-save:active{transform:scale(.96)}
 .ai-key-save.done{background:var(--good)}
+
+/* ==================== v5.5.0 全设备自适应布局与桌面端原生交互 ==================== */
+/* 桌面指针设备专属行内「改」按钮（触屏手机隐藏，保持左滑清爽） */
+.row-edit-pc{display:none}
+@media (hover:hover) and (pointer:fine){
+  .row{grid-template-columns:8px 1fr auto 28px 28px}
+  .row-edit-pc{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;border:1px solid var(--line);border-radius:7px;
+    background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:600;
+    cursor:pointer;opacity:.35;transition:opacity .16s,color .16s,border-color .16s,background .16s;
+  }
+  .row:hover .row-edit-pc,.row:focus-within .row-edit-pc{opacity:1}
+  .row-edit-pc:hover{color:var(--rose-deep);border-color:var(--rose-line);background:var(--rose-soft)}
+}
+
+/* 平板与桌面端（≥960px）：设置页升级为双栏侧边导航布局 */
+@media (min-width:960px){
+  body[data-view="settings"] .cfg.cfg-page{
+    max-width:960px!important;
+    display:grid!important;
+    grid-template-columns:196px minmax(0,1fr);
+    column-gap:22px;
+    align-items:start;
+  }
+  .cfg-page .cfg-head-wrap{
+    grid-column:1;
+    position:sticky;
+    top:74px;
+    padding-top:4px;
+    background:transparent!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  .cfg-page .cfg-intro{padding:0 4px 12px!important}
+  .cfg-page .cfg-intro b{font-size:22px!important}
+  .cfg-page .cfg-tabs{
+    flex-direction:column;
+    align-items:stretch;
+    gap:4px;
+    padding:6px;
+    border-radius:16px;
+  }
+  .cfg-page .cfgtab{
+    justify-content:flex-start;
+    text-align:left;
+    padding:9px 13px!important;
+    font-size:13.5px!important;
+    border-radius:11px!important;
+  }
+  .cfg-page > .csec{
+    grid-column:2;
+    margin-top:0!important;
+  }
+}
+
+/* 桌面端（≥1024px）：顶部悬浮液态玻璃导航栏 + 宽裕工作区 + 右侧边栏账房 */
+@media (min-width:1024px){
+  .wrap{
+    max-width:1240px;
+    padding:76px 28px 48px;
+  }
+  .app-dock{
+    top:14px;
+    bottom:auto!important;
+    left:50%;
+    transform:translateX(-50%);
+    padding:5px 7px;
+    gap:8px;
+    border-radius:999px;
+  }
+  body.sheeting .app-dock,body.kb-open .app-dock{
+    opacity:1;
+    transform:translateX(-50%);
+    pointer-events:auto;
+  }
+  .app-dock .dock-btn{
+    min-height:36px;
+    padding:0 15px;
+    flex-direction:row;
+    gap:6px;
+    font-size:13px;
+  }
+  .app-dock .dock-ai{
+    min-height:36px;
+    padding:0 15px;
+    font-size:13px;
+  }
+  .grid{
+    grid-template-columns:minmax(0,1.12fr) minmax(360px,.88fr);
+    gap:22px;
+    align-items:start;
+  }
+  .board{
+    position:sticky;
+    top:74px;
+  }
+  .sheet{
+    top:16px!important;
+    bottom:16px!important;
+    right:16px!important;
+    left:auto!important;
+    width:416px!important;
+    max-height:calc(100vh - 32px)!important;
+    border-radius:20px!important;
+    border:1px solid var(--line)!important;
+    transform:translate3d(calc(100% + 28px),0,0)!important;
+    transition:transform .34s cubic-bezier(.22,1,.36,1),visibility .34s!important;
+  }
+  .sheet.on{
+    transform:translate3d(0,0,0)!important;
+  }
+  .sheet::after{display:none}
+  .toast{bottom:26px}
+  .tour-box{bottom:24px}
+}
+
+@media (min-width:1440px){
+  .wrap{max-width:1340px}
+  .grid{
+    grid-template-columns:minmax(0,1.08fr) minmax(350px,.84fr) minmax(268px,.64fr);
+    gap:20px;
+  }
+  .week{
+    grid-column:3;
+    grid-row:1;
+    position:sticky;
+    top:74px;
+    margin-top:0;
+  }
+  .report{
+    grid-column:1 / -1;
+    grid-row:2;
+    margin-top:0;
+  }
+}
+
+@media (min-width:1920px){
+  .tour-box{left:24px;right:auto;transform:none;width:360px;bottom:24px}
+}
+
+/* ===== v5.6.0 桌面专属工作台：四列网格 + 看板卡片化 ===== */
+@media (min-width:1280px){
+  .wrap{max-width:1480px;padding:82px 30px 56px}
+  .head{padding-bottom:18px;margin-bottom:18px}
+  .head .mark h1{font-size:30px}
+  .grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-areas:
+      "ledger ledger ledger summary"
+      "ledger ledger ledger week"
+      "accounts spending truth wish"
+      "capsule capsule shortcut shortcut"
+      "report report report report";
+    gap:18px;
+    align-items:stretch;
+  }
+  .ledger{grid-area:ledger}
+  #reportCard{grid-area:report;margin-top:0}
+  #boardCard{display:contents;position:static;order:0;overflow:visible}
+  #boardCard::after{display:none}
+  #summaryPanel{grid-area:summary;background:linear-gradient(155deg,var(--sheet-hi),color-mix(in srgb,var(--rose) 4%,var(--sheet)))}
+  #accountsPanel{grid-area:accounts}
+  #spendingPanel{grid-area:spending}
+  #truthPanel{grid-area:truth}
+  #wishPanel{grid-area:wish}
+  #capsulePanel{grid-area:capsule;display:flex;flex-direction:column}
+  #desktopShortcuts{display:block;grid-area:shortcut}
+  #assetPanel,#radarPanel{grid-column:span 2}
+  #boardCard>.panel{
+    height:100%;
+    padding:20px;
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    background:var(--sheet);
+    box-shadow:var(--shadow),inset 0 0 0 1px rgba(255,255,255,.65);
+    overflow:hidden;
+  }
+  #boardCard>.panel+.panel{border-top:1px solid var(--line)}
+  .week{
+    grid-area:week;
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    margin-top:0;
+    position:static;
+  }
+  .week .fine{margin-top:auto}
+  .report{grid-column:1/-1;grid-row:auto}
+  .instbanner{display:none!important}
+  .tour-box{bottom:24px}
+}
+
+#desktopShortcuts{display:none}
+@media (min-width:1280px){
+  #desktopShortcuts{
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    padding:20px;
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    background:var(--sheet);
+    box-shadow:var(--shadow),inset 0 0 0 1px rgba(255,255,255,.65);
+    overflow:hidden;
+  }
+  .dsc-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .dsc-head h2{margin:0;font-size:16px;letter-spacing:.04em}
+  .dsc-head span{font-size:11.5px;color:var(--muted)}
+  .dsc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:auto;margin-bottom:auto}
+  .dsc-item{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line-2);border-radius:11px;background:color-mix(in srgb,var(--rose) 2.5%,var(--sheet))}
+  .dsc-item kbd{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:25px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--sheet-hi);font:600 10.5px/1 "Quicksand","PingFang SC",sans-serif;color:var(--ink-2);box-shadow:0 1px 0 rgba(0,0,0,.04)}
+  .dsc-item span{font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .dsc-note{margin:0;font-size:11.5px;color:var(--muted);line-height:1.55}
+  #summaryPanel{display:flex;flex-direction:column}
+  #summaryPanel .bar{margin-top:auto}
+  #summaryPanel .big{font-size:58px;margin-top:8px}
+}
+
+/* 桌面教程卡回到屏幕底部居中，避免压住新的主账本区 */
+@media (min-width:1280px){
+  .tour-box{left:50%;right:auto;transform:translateX(-50%);width:min(420px,calc(100vw - 40px));bottom:24px}
+}
+
+/* 桌面账本固定为工作区高度，流水在卡片内滚动，避免越记越长把右侧拉空 */
+@media (min-width:1280px){
+  #ledgerCard{display:flex;flex-direction:column;height:540px;max-height:540px}
+  #ledgerCard #rows{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+
+/* 桌面月报：热力图与预测并排，避免整卡被拉成超长横条 */
+@media (min-width:1024px){
+  .instbanner{display:none!important}
+}
+@media (min-width:1280px){
+  #reportCard{
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);
+    column-gap:24px;
+    align-items:start;
+  }
+  #reportCard>.rhead,#reportCard>.rgrid,#reportCard>.rbody,
+  #reportCard>.rfoot,#reportCard>.rextra,#reportCard>.aibrief{grid-column:1/-1}
+  #reportCard>.heatwrap{grid-column:1;margin-left:0;margin-right:0}
+  #reportCard>.forecast{grid-column:2;margin-top:16px}
+  #reportCard .heatgrid{max-width:620px}
+  #reportCard:has(.forecast[hidden]) .heatwrap{grid-column:1/-1}
+  #reportCard:has(.forecast[hidden]) .heatgrid{max-width:720px}
+}

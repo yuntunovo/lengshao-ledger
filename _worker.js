@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.4.2
+ * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.6.0
  * - POST /api/sync  : 账号注册/登录/快照列表/上传(最多保留3份自动删过期)/拉取/快捷指令密钥与收件箱拉取
  * - POST /api/inbox : iOS 快捷指令静默入账接口（文字记账 / 背点三下截图直连 DeepSeek 识图入队，零网页跳转）
  * - GET/PUT /api/sync : 保留旧版单口令 (X-Vault-Id) 兼容
