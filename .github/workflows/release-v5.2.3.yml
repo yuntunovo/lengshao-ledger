@@ -5,8 +5,7 @@ on:
     paths:
       - .github/workflows/release-v5.2.3.yml
 
-permissions:
-  contents: write
+permissions: write-all
 
 jobs:
   release:
@@ -45,8 +44,9 @@ jobs:
       - name: Update repository description
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          echo "token length: ${#GH_TOKEN}"
           curl -sS -X PATCH \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
