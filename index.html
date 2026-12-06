@@ -18,8 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.2.0/style.css">
-<link rel="stylesheet" href="assets/v5.2.0/ui.css">
+<link rel="stylesheet" href="assets/v5.2.3/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -397,7 +396,7 @@
     </div>
     <p class="csec-tip" id="namePrev">当前名称：「我的账本」</p>
     <div class="sub-div"></div>
-    <label class="mt">字号大小 <span class="lab-note">默认标准</span></label>
+    <label class="mt">字号大小 <span class="lab-note" id="fsizeNote">当前：标准</span></label>
     <div class="fsize-row" id="fsizeRow" role="group" aria-label="字号大小">
       <button class="fsbtn" type="button" data-fs="xs">极小</button>
       <button class="fsbtn" type="button" data-fs="sm">精巧</button>
@@ -489,7 +488,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.2.0">v5.2.0</span>
+      <span class="vver" id="vVer" data-ver="v5.2.3">v5.2.3</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -497,7 +496,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.2.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.2.3</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -945,6 +944,7 @@
       <li>账本数据默认仅保存在你的当前设备中，不涉及任何真实银行或支付扣款。</li>
       <li>云端自动备份采用端到端加密，密码仅在本地使用，请务必自行牢记。</li>
       <li>AI 对话与识图仅在你主动填入 DeepSeek 密钥时启用。</li>
+      <li>如你未满 18 周岁，请在监护人同意和指导下使用。</li>
     </ul>
     <label class="consent-check">
       <input id="consentCk" type="checkbox">
@@ -990,15 +990,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.2.0/lib/catalog.js"></script>
-<script defer src="assets/v5.2.0/lib/parse.js"></script>
-<script defer src="assets/v5.2.0/lib/calc.js"></script>
-<script defer src="assets/v5.2.0/lib/theme.js"></script>
-<script defer src="assets/v5.2.0/lib/features.js"></script>
-<script defer src="assets/v5.2.0/lib/shared.js"></script>
-<script defer src="assets/v5.2.0/lib/backup.js"></script>
-<script defer src="assets/v5.2.0/lib/ui.js"></script>
-<script defer src="assets/v5.2.0/app.js"></script>
+<script defer src="assets/v5.2.3/lib/catalog.js"></script>
+<script defer src="assets/v5.2.3/lib/parse.js"></script>
+<script defer src="assets/v5.2.3/lib/calc.js"></script>
+<script defer src="assets/v5.2.3/lib/theme.js"></script>
+<script defer src="assets/v5.2.3/lib/features.js"></script>
+<script defer src="assets/v5.2.3/lib/shared.js"></script>
+<script defer src="assets/v5.2.3/lib/backup.js"></script>
+<script defer src="assets/v5.2.3/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){
