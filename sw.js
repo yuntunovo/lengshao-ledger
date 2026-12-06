@@ -2,7 +2,7 @@
    - 统一以 './' 作为首页缓存键（避免 Cloudflare Pages 对 /index.html 的 308 重定向导致 Safari 报错）
    - cleanResponse 彻底剥离 redirected 标记，杜绝 Safari "Response served by service worker has redirections"
    - 只清理本应用自己的 ledger-* 缓存，不动同源其它站点数据。 */
-var CACHE='ledger-v5.3.0';
+var CACHE='ledger-v5.4.2';
 var VERSION=CACHE.replace('ledger-v','');
 var INDEX='./';
 var BASE='./assets/v'+VERSION+'/';

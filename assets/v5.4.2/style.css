@@ -1133,3 +1133,48 @@ h2.sec{font-size:13.5px!important;font-weight:700!important;color:var(--ink)!imp
 .sec-check input{margin-top:3px;accent-color:var(--rose)}
 .sec-optbox{margin:8px 0 10px;padding:9px 10px;border:1px dashed var(--line);border-radius:10px}
 .sec-opt-title{display:block;font-size:11px;color:var(--muted);margin-bottom:7px}
+
+/* v5.4.0 微信QQ底部不再提醒、5栏设置微调与新手教程引导卡 */
+.ios-tip-foot{display:flex;justify-content:flex-end;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line-2)}
+.ios-tip-foot[hidden]{display:none}
+.ios-tip-never{border:1px solid var(--line);background:color-mix(in srgb,var(--rose) 4%,var(--sheet));color:var(--ink-2);border-radius:999px;padding:4px 11px;font:inherit;font-size:11.5px;cursor:pointer;transition:color .16s,border-color .16s,background .16s}
+.ios-tip-never:hover,.ios-tip-never:active{color:var(--rose-deep);border-color:var(--rose-line);background:var(--rose-soft)}
+.about-quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.about-quick-grid .legal-btn{text-decoration:none}
+@media (max-width:420px){.about-quick-grid{grid-template-columns:1fr}}
+.cfg-page .cfgtab{padding:7px 4px;font-size:12.5px}
+.tour-launch-pill{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:1px solid var(--rose-line);border-radius:999px;background:color-mix(in srgb,var(--rose) 8%,var(--sheet));color:var(--rose-deep);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .14s,background .18s}
+.tour-launch-pill[hidden]{display:none}
+.tour-launch-pill:active{transform:scale(.95)}
+.tour-dot{width:6px;height:6px;border-radius:50%;background:var(--rose);box-shadow:0 0 0 3px color-mix(in srgb,var(--rose) 22%,transparent)}
+.tour-box{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:76;width:min(392px,calc(100vw - 24px));pointer-events:auto;animation:vpIn .28s var(--ease-ios) both}
+.tour-box[hidden]{display:none}
+/* 超宽屏左侧有足够留白时，把教程卡放在左侧；常见笔记本仍底部居中，避免压住账本 */
+@media (min-width:1920px){
+  .tour-box{left:24px;right:auto;transform:none;width:360px}
+}
+.tour-card{padding:14px 15px 12px;border-radius:18px;border:1px solid var(--rose-line);background:color-mix(in srgb,var(--sheet-hi) 94%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 16px 40px rgba(66,42,50,.18),inset 0 1px 0 rgba(255,255,255,.65)}
+html[data-theme="dark"] .tour-card{background:color-mix(in srgb,var(--sheet-hi) 92%,transparent);box-shadow:0 18px 44px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.08)}
+.tour-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.tour-step-tag{flex:none;font-size:10.5px;font-weight:600;color:var(--rose-deep);background:var(--rose-soft);border:1px solid var(--rose-line);border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.tour-head b{flex:1 1 auto;font-size:14.5px;color:var(--ink);font-weight:600}
+.tour-body{margin:0;font-size:12.8px;line-height:1.68;color:var(--ink-2)}
+.tour-body b{color:var(--rose-deep);font-weight:600}
+.tour-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding-top:9px;border-top:1px dashed var(--line-2)}
+.tour-dots{display:flex;align-items:center;gap:5px}
+.tour-dots i{display:block;width:6px;height:6px;border-radius:999px;background:var(--line);transition:width .22s,background .22s}
+.tour-dots i.on{width:16px;background:var(--rose)}
+.tour-acts{display:flex;gap:7px}
+.tour-btn{min-height:34px;padding:0 13px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--rose-deep),var(--rose));color:#FFF8F9;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:transform .14s}
+.tour-btn:active{transform:scale(.95)}
+.tour-btn.ghost{background:color-mix(in srgb,var(--rose) 4%,var(--sheet));color:var(--ink-2);border:1px solid var(--line)}
+.tour-btn[hidden]{display:none}
+.tour-hl{position:relative;z-index:25;scroll-margin-top:18px;box-shadow:0 0 0 2px var(--rose),0 0 0 7px color-mix(in srgb,var(--rose) 18%,transparent)!important;border-radius:14px;transition:box-shadow .25s ease}
+
+/* v5.4.1 深浅模式设置行与 API Key 行内保存按钮 */
+.cfg-mode-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ai-key-row{display:flex;gap:8px;align-items:stretch}
+.ai-key-row input{flex:1 1 auto;min-width:0}
+.ai-key-save{flex:0 0 auto;min-width:68px;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:linear-gradient(135deg,var(--rose-deep),var(--rose));color:#FFF8F9;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .14s,background .18s}
+.ai-key-save:active{transform:scale(.96)}
+.ai-key-save.done{background:var(--good)}

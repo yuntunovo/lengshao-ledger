@@ -2456,6 +2456,10 @@ function bindAI(){
     m.addEventListener('click',function(){
       Array.prototype.forEach.call(document.querySelectorAll('.modelbtn[data-model]'),function(x){x.classList.remove('on');});
       m.classList.add('on');
+      aiCfg.model=m.getAttribute('data-model')||AI_DEFAULT.model;
+      saveAI();
+      if($('aiModelTag')) $('aiModelTag').textContent=aiCfg.model;
+      toast(aiCfg.model==='deepseek-v4-pro'?'已切换为旗舰模型（V4 Pro）':'已切换为轻快模型（Flash）','info');
     });
   });
   $('aiFullSw').addEventListener('click',function(){
@@ -2953,7 +2957,7 @@ function bindAI(){
     var sb=$('aiSaveCfg');
     sb.classList.add('done'); sb.textContent='已保存';
     clearTimeout(sb._t);
-    sb._t=setTimeout(function(){ sb.classList.remove('done'); sb.textContent='保存设置'; },1500);
+    sb._t=setTimeout(function(){ sb.classList.remove('done'); sb.textContent='保存'; },1500);
     paintAIStatus();
     toast(k?'密钥已保存，账房已连上 DeepSeek':'密钥已清除，已切回本地记账','ok');
   });
@@ -3010,7 +3014,8 @@ function bindAI(){
   }
   try{
     var savedTab=localStorage.getItem(CFG_TAB_KEY);
-    if(savedTab&&['general','book','ai','data'].indexOf(savedTab)>=0) switchCfgTab(savedTab,false);
+    if(savedTab==='data') savedTab='account';
+    if(savedTab&&['general','book','ai','account','about'].indexOf(savedTab)>=0) switchCfgTab(savedTab,false);
   }catch(e){}
   if($('helpToggleBtn')&&$('parseHintWrap')){
     $('helpToggleBtn').addEventListener('click',function(){
@@ -3117,7 +3122,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.3.0/lib/sync.js';
+      s.src='assets/v5.4.2/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3283,7 +3288,7 @@ function bindAI(){
     var sess=getCloudSession();
     if(!sess){
       toast('先去「数据」页登录一下云备份账号吧','warn');
-      switchCfgTab('data');
+      switchCfgTab('account');
       return;
     }
     setBtnBusy(btn,true,reset?'重置中…':'获取中…');
@@ -3469,7 +3474,7 @@ function bindAI(){
     }
   });
 
-  /* v5.3.0 精简账号安全弹窗：二级验证（TOTP / 通行密钥）、改密、忘记密码注销迁移 */
+  /* v5.4.1 精简账号安全弹窗：二级验证（TOTP / 通行密钥）、改密、忘记密码注销迁移 */
   (function initCloudSecurityModal(){
     var m=$('cloudSecModal');
     var _pendingSecret='';
@@ -3877,7 +3882,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.3.0'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.4.2'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -3897,7 +3902,7 @@ function bindAI(){
   (function initFloatingCapsules(){
     var cfg=$('aiCfg'); if(!cfg) return;
     var secs=cfg.querySelectorAll('section.csec');
-    var defaultOpen={nameSec:true,billSec:true,aiMainSec:true,cloudSec:true};
+    var defaultOpen={nameSec:true,budgetSec:true,aiMainSec:true,cloudSec:true,aboutQuickSec:true,verSec:true};
     Array.prototype.forEach.call(secs,function(sec){
       if(sec.classList.contains('wipe-sec')||sec.classList.contains('cfg-cap')) return;
       var headH=sec.querySelector(':scope > .csec-h');
@@ -4227,6 +4232,124 @@ function bindAI(){
     }
   })();
 
+
+  /* ==================== v5.4.1 新手教程（分步自动切页引导） ==================== */
+  (function initGuidedTour(){
+    var TOUR_DONE_KEY='pink-ledger-tour-done';
+    var box=$('tourBox'), tagEl=$('tourStepTag'), titleEl=$('tourTitle'), bodyEl=$('tourBody'), dotsEl=$('tourDots');
+    var prevBtn=$('tourPrevBtn'), nextBtn=$('tourNextBtn'), closeBtn=$('tourCloseBtn');
+    var launchBtn=$('tourLaunchBtn'), replayBtn=$('replayTourBtn');
+    var stepIdx=0, activeHl=null;
+    var STEPS=[
+      {
+        title:'随口就能记一笔',
+        body:'在顶部输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个小按钮还能直接<b>语音记账</b>或<b>上传账单截图</b>自动识别。',
+        view:'book',
+        selector:'#ledgerCard .addbar'
+      },
+      {
+        title:'改账、核对余额和笔笔攒',
+        body:'记错了想改或删？把流水条<b>往左一滑</b>就能编辑。点击各个钱袋里的金额可直接核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存入、删除或转回支付宝。',
+        view:'book',
+        selector:'#wallet'
+      },
+      {
+        title:'看懂钱都花去哪了',
+        body:'点底部<b>「洞察」</b>，每天还能花多少、花销大头、本月结余和月报都会自动算清楚；纠结要不要买的大件还可以先放进「冷静期」缓一缓。',
+        view:'insight',
+        selector:'#boardCard'
+      },
+      {
+        title:'随时喊「账房」帮你查账',
+        body:'点右下角<b>「账房」</b>可以像聊天一样查账、改账或贴图（在「设置 → 账房」里填好自己的 DeepSeek 密钥就能开启）。',
+        view:'book',
+        selector:'#aiFab'
+      },
+      {
+        title:'云端防丢与双人合账',
+        body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后，每次记账都会自动加密备份到云端，换手机不怕丢；下面还能和对象或闺蜜开双人合账。',
+        view:'settings',
+        cfgTab:'account',
+        cfgSec:'cloudSec',
+        selector:'#cloudSec'
+      }
+    ];
+    function isTourDone(){
+      try{ return localStorage.getItem(TOUR_DONE_KEY)==='1'; }catch(e){ return false; }
+    }
+    function markTourDone(){
+      try{ localStorage.setItem(TOUR_DONE_KEY,'1'); }catch(e){}
+      paintLaunchPill();
+    }
+    function clearHl(){
+      if(activeHl){ activeHl.classList.remove('tour-hl'); activeHl=null; }
+    }
+    function paintLaunchPill(){
+      if(launchBtn) launchBtn.hidden=isTourDone();
+    }
+    function renderStep(i){
+      stepIdx=Math.max(0,Math.min(STEPS.length-1,i));
+      var st=STEPS[stepIdx];
+      clearHl();
+      openSheet(false);
+      if(st.view==='settings'){
+        if(window.__openAISettings) window.__openAISettings(st.cfgTab||'account',st.cfgSec||'');
+      }else{
+        if(window.__setAppView) window.__setAppView(st.view||'book');
+      }
+      if(tagEl) tagEl.textContent=(stepIdx+1)+' / '+STEPS.length;
+      if(titleEl) titleEl.textContent=st.title;
+      if(bodyEl) bodyEl.innerHTML=st.body;
+      if(dotsEl){
+        dotsEl.innerHTML=STEPS.map(function(_,idx){ return '<i'+(idx===stepIdx?' class="on"':'')+'></i>'; }).join('');
+      }
+      if(prevBtn) prevBtn.hidden=(stepIdx===0);
+      if(nextBtn) nextBtn.textContent=(stepIdx===STEPS.length-1)?'开始记账':'下一步';
+      if(box) box.hidden=false;
+      setTimeout(function(){
+        var target=st.selector?document.querySelector(st.selector):null;
+        if(target){
+          target.classList.add('tour-hl');
+          activeHl=target;
+          var block=(target.getBoundingClientRect().height>window.innerHeight*0.6)?'start':'center';
+          try{ target.scrollIntoView({behavior:'smooth',block:block}); }catch(e){}
+        }
+        if(box){ try{ box.focus({preventScroll:true}); }catch(e){ try{ box.focus(); }catch(_e){} } }
+      },120);
+    }
+    function finishTour(backToBook){
+      clearHl();
+      if(box) box.hidden=true;
+      markTourDone();
+      if(backToBook&&window.__setAppView) window.__setAppView('book');
+    }
+    function startTour(){
+      renderStep(0);
+    }
+    window.__startGuidedTour=startTour;
+    window.__maybeAutoStartTour=function(){
+      if(isTourDone()) return;
+      var cm=$('consentModal');
+      if(cm&&cm.classList.contains('on')) return;
+      /* 微信 / QQ 首次同意后先让底部「系统浏览器打开」提示说完，再进入教程，避免两张卡叠在一起 */
+      var inAppTip=$('iosInstallTip');
+      if(inAppTip&&!inAppTip.hidden) return;
+      startTour();
+    };
+    if(launchBtn) launchBtn.addEventListener('click',startTour);
+    if(replayBtn) replayBtn.addEventListener('click',startTour);
+    if(closeBtn) closeBtn.addEventListener('click',function(){ finishTour(false); });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&box&&!box.hidden){ e.preventDefault(); finishTour(false); }
+    });
+    if(prevBtn) prevBtn.addEventListener('click',function(){ if(stepIdx>0) renderStep(stepIdx-1); });
+    if(nextBtn) nextBtn.addEventListener('click',function(){
+      if(stepIdx<STEPS.length-1) renderStep(stepIdx+1);
+      else finishTour(true);
+    });
+    paintLaunchPill();
+  })();
+
   /* ==================== v5.0 RC1: 《用户协议》与《隐私政策》 ==================== */
   (function initLegal(){
     var TERMS_HTML='<p class="legal-meta">更新日期：2026 年 12 月 2 日 · 生效日期：2026 年 12 月 2 日</p>'
@@ -4250,7 +4373,7 @@ function bindAI(){
       +'<p>1. <b>DeepSeek API</b>：仅在您主动填写自有 API 密钥并发起对话或截图识图时，应用会将当次必要摘要或截图直接发送至 DeepSeek 官方接口；您的 API 密钥仅存于本机。</p>'
       +'<p>2. <b>iPhone 快捷指令云端收件箱</b>：当您主动配置背点识图或快捷文字记账时，提交的待入账条目会暂存于云端收件箱队列，并在您下次打开账本自动收入本地后立即从云端清空。</p>'
       +'<h4>四、您的数据控制权</h4>'
-      +'<p>您可随时在「设置 → 数据」中导出完整 JSON/CSV 副本、退出云端账号或点击「清除本机数据」彻底清空当前设备上的全部记录；亦可随时在「快捷记账」中重置专属密钥以立即吊销旧密钥权限。</p>';
+      +'<p>您可随时在「设置 → 账户」中导出完整 JSON/CSV 副本、退出云端账号或点击「清除本机数据」彻底清空当前设备上的全部记录；亦可随时在「快捷记账」中重置专属密钥以立即吊销旧密钥权限。</p>';
 
     function openLegal(kind){
       var m=$('legalModal'), t=$('legalTitle'), b=$('legalBody');
@@ -4493,6 +4616,10 @@ function bindAI(){
       if(!ck.checked) return;
       try{ localStorage.setItem(CONSENT_KEY,'1'); }catch(e){}
       m.classList.remove('on'); m.setAttribute('aria-hidden','true');
+      setTimeout(function(){
+        if(window.__maybeShowInAppTip) window.__maybeShowInAppTip();
+        if(window.__maybeAutoStartTour) window.__maybeAutoStartTour();
+      },260);
       if(document.body) document.body.classList.remove('modal-open');
       buzz(10);
     });
@@ -4777,7 +4904,7 @@ function bindAI(){
     });
     if($('shCopyInviteBtn')) $('shCopyInviteBtn').addEventListener('click',async function(){
       var c=loadShConf(); if(!c) return;
-      var txt='私房账本共享房间「'+c.room+'」\n共享口令：'+c.pass+'\n打开账本 → 设置 → 数据 → 双人共享账本，填房间名、口令和昵称即可加入。';
+      var txt='私房账本共享房间「'+c.room+'」\n共享口令：'+c.pass+'\n打开账本 → 设置 → 账户 → 双人共享账本，填房间名、口令和昵称即可加入。';
       try{ if(navigator.clipboard&&navigator.clipboard.writeText) await navigator.clipboard.writeText(txt); toast('已复制房间名与口令，直接发给对方即可','ok'); }
       catch(e){ toast(txt,'info'); }
     });
@@ -5116,8 +5243,8 @@ if(themeMq){
       if(btxt) btxt.textContent=canNative?'添加到桌面，独立全屏打开更快':guide.banner;
       if(bbtn) bbtn.textContent=canNative?'安装':guide.btn;
       if(banner){
-        /* 内置浏览器（微信/QQ）默认轻提示一次防数据隔离；原生支持或 Safari 也展示横幅 */
-        banner.hidden=isDismissed() || (!canNative && !isSafari && !isInApp);
+        /* 微信/QQ 内置浏览器不再用顶部胶囊，改为底部直接弹窗提醒 */
+        banner.hidden=isInApp || isDismissed() || (!canNative && !isSafari);
       }
     }
     async function triggerInstall(){
@@ -5146,6 +5273,7 @@ if(themeMq){
           }
         }
         if(ta) ta.style.display=(isSafari&&window.innerWidth<760)?'':'none';
+        if($('iosTipFoot')) $('iosTipFoot').hidden=!isInApp;
         t.classList.remove('closing');
         t.hidden=false;
         return;
@@ -5168,12 +5296,43 @@ if(themeMq){
       try{ localStorage.setItem(DISMISS_KEY,'1'); }catch(e){}
       if($('installBanner')) $('installBanner').hidden=true;
     });
-    if($('iosTipClose')) $('iosTipClose').addEventListener('click',function(){
+    var INAPP_OFF_KEY='pink-ledger-inapp-off';
+    function isInAppOff(){
+      try{ return localStorage.getItem(INAPP_OFF_KEY)==='1'; }catch(e){ return false; }
+    }
+    function hideIosTip(){
       var t=$('iosInstallTip'); if(!t||t.hidden) return;
       t.classList.add('closing');
-      setTimeout(function(){ if(t.classList.contains('closing')){ t.hidden=true; t.classList.remove('closing'); } },220);
+      setTimeout(function(){
+        if(t.classList.contains('closing')){
+          t.hidden=true; t.classList.remove('closing');
+          /* 内置浏览器提示关闭后再接新手教程，避免底部两张卡重叠 */
+          if(isInApp&&window.__maybeAutoStartTour) window.__maybeAutoStartTour();
+        }
+      },220);
+    }
+    function showInAppBottomTip(){
+      if(!isInApp || isStandalone() || isInAppOff()) return;
+      var cm=$('consentModal');
+      if(cm&&cm.classList.contains('on')) return;
+      var t=$('iosInstallTip'), tt=$('iosTipTitle'), tb=$('iosTipBody'), ta=$('iosTipArrow'), foot=$('iosTipFoot');
+      if(!t) return;
+      if(tt) tt.textContent='建议在系统浏览器打开';
+      if(tb) tb.innerHTML='微信 / QQ 内置浏览器会与系统浏览器隔离数据，且清理缓存易丢账。<br>请点右上角 <b>「···」</b> 选择在默认浏览器打开。';
+      if(ta) ta.style.display='none';
+      if(foot) foot.hidden=false;
+      t.classList.remove('closing');
+      t.hidden=false;
+    }
+    window.__maybeShowInAppTip=showInAppBottomTip;
+    if($('iosTipClose')) $('iosTipClose').addEventListener('click',hideIosTip);
+    if($('iosTipNever')) $('iosTipNever').addEventListener('click',function(){
+      try{ localStorage.setItem(INAPP_OFF_KEY,'1'); }catch(e){}
+      hideIosTip();
+      toast('已设为不再提醒','info');
     });
     paintInstallUI();
+    showInAppBottomTip();
   })();
   if(swOK){
     navigator.serviceWorker.addEventListener('controllerchange',function(){
@@ -5584,9 +5743,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.3.0';
-  var VER_LABEL='5.3.0';
-  var VERLOG=[{"v": "5.3.0", "t": "账号二级验证、密码修改迁移与账房跳转修复", "d": "2026-12-06", "pts": ["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。", "【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。", "【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。", "【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]},{"v": "5.2.1", "t": "界面回归温润液态玻璃、修复账房飞出与版本记录", "d": "2026-12-05", "pts": ["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。", "【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。", "【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]}, {"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]}, {"v": "5.0.1", "t": "账房对话稳定性与模型选项清晰化", "d": "2026-12-03", "pts": ["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。", "【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。", "【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]}, {"v": "5.0.0", "t": "液态玻璃新生 · 全新架构与智能进化", "d": "2026-12-02", "pts": ["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。", "【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。", "【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。", "【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。", "【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。", "【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。", "【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。", "【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]}, {"v": "4.1.2", "t": "问题修复与识图分类优化", "d": "2026-12-01", "pts": ["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。", "【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。", "【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]}, {"v": "4.1.0", "t": "心愿攒钱罐、轻标签与手账长图", "d": "2026-12-01", "pts": ["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。", "【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。", "【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。", "【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。", "【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]}, {"v": "4.0.5", "t": "浮动胶囊设置与预测图修复", "d": "2026-12-01", "pts": ["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。", "【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
+  var VER='5.4.2';
+  var VER_LABEL='5.4.2';
+  var VERLOG=[{"v":"5.4.2","t":"教程桌面定位与长目标滚动微调","d":"2026-12-06","pts":["【桌面定位】教程卡只在 1920px 以上宽屏固定在左侧留白区（360px），1366 / 1440 等常见笔记本恢复底部居中，避免压住账本内容。","【长目标滚动】教程第三步洞察栏超过一屏时，滚动后保留 18px 顶部呼吸位，标题和卡片边缘不再贴住视口顶部。"]},{"v":"5.4.1","t":"深浅模式迁入设置、账房即改即用与版本日期校对","d":"2026-12-06","pts":["【设置内切深浅模式】在「设置 → 常规 → 外观与主题」新增「跟随系统 / 浅色 / 深色」切换，与账房顶栏实时联动。","【账房即改即用】模型选择、慢思考、账房性格与自定义人设改为点选/输入即刻生效保存；DeepSeek 密钥右侧提供独立「保存」按钮，不再需要滚到底部点保存。","【版本日期校对】修正历史更新记录中 v5.1.1 / v5.2.0 的日期倒挂问题，后续按标准语义化版本号（主.次.修订）迭代。","【教程展示修复】修正新手教程卡片被主内容层遮挡、第三步洞察高亮缺失；微信/QQ 首次进入时先展示浏览器提示，关闭后自动接上教程，避免底部卡片重叠。"]},{"v":"5.4.0","t":"新手分步教程、设置五分栏整理与微信/QQ 底部直弹引导","d":"2026-12-06","pts":["【微信/QQ 浏览器直弹提示】微信与 QQ 内置浏览器不再显示顶部横幅，改为直接在底部弹出引导卡片，支持「×」本次关闭或「不再提醒」。","【新手分步教程】新增 5 步自动切页新手教程，用大白话介绍记账、改账、洞察、账房与云端防丢，完成或关闭后不再弹出，随时可在「设置 → 关于」重看。","【设置五分栏更清爽】设置页细分为「常规 / 记账 / 账房 / 账户 / 关于」，云同步与共享合账归入「账户」，协议、版本记录、GitHub 开源仓库与新手教程归入「关于」。"]},{"v":"5.3.0","t":"账号二级验证、密码修改迁移与账房跳转修复","d":"2026-12-06","pts":["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。","【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。","【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。","【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]},{"v":"5.2.1","t":"界面回归温润液态玻璃、修复账房飞出与版本记录","d":"2026-12-05","pts":["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。","【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。","【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]},{"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]},{"v":"5.0.1","t":"账房对话稳定性与模型选项清晰化","d":"2026-12-03","pts":["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。","【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。","【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]},{"v":"5.0.0","t":"液态玻璃新生 · 全新架构与智能进化","d":"2026-12-02","pts":["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。","【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。","【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。","【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。","【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。","【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。","【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。","【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]},{"v":"4.1.2","t":"问题修复与识图分类优化","d":"2026-12-01","pts":["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。","【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。","【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]},{"v":"4.1.0","t":"心愿攒钱罐、轻标签与手账长图","d":"2026-12-01","pts":["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。","【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。","【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。","【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。","【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]},{"v":"4.0.5","t":"浮动胶囊设置与预测图修复","d":"2026-12-01","pts":["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。","【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -5629,7 +5788,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.3.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.4.2/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');

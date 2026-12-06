@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.3.0/style.css">
+<link rel="stylesheet" href="assets/v5.4.2/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -51,6 +51,9 @@
     <div class="mark">
       <div class="mark-top">
         <h1 id="bookTitle">我的账本</h1>
+        <button class="tour-launch-pill" id="tourLaunchBtn" type="button" hidden>
+          <span class="tour-dot"></span><span>新手教程</span>
+        </button>
         <button class="ledger-sw-pill" id="ledgerSwitchPill" type="button" hidden>
           <span class="lsw-dot"></span><span id="ledgerSwitchTxt">切换合账</span>
         </button>
@@ -78,7 +81,7 @@
     <button class="hqpill" id="hqBills" type="button" data-hq-tab="book" data-hq-sec="billSec"><i class="hqdot" style="--hq:var(--rose)"></i><span>周期账单</span><em id="hqBillsMeta">去添加</em></button>
     <button class="hqpill" id="hqBudget" type="button" data-hq-tab="book" data-hq-sec="budgetSec"><i class="hqdot" style="--hq:var(--warn)"></i><span>月度预算</span><em id="hqBudgetMeta">未设</em></button>
     <button class="hqpill" id="hqPayday" type="button" data-hq-tab="book" data-hq-sec="paydaySec"><i class="hqdot" style="--hq:var(--cash)"></i><span>发薪账期</span><em id="hqPaydayMeta">1号</em></button>
-    <button class="hqpill" id="hqCloud" type="button" data-hq-tab="data" data-hq-sec="cloudSec"><i class="hqdot" id="hqCloudDot" style="--hq:var(--muted)"></i><span>云备份</span><em id="hqCloudMeta">未登录</em></button>
+    <button class="hqpill" id="hqCloud" type="button" data-hq-tab="account" data-hq-sec="cloudSec"><i class="hqdot" id="hqCloudDot" style="--hq:var(--muted)"></i><span>云备份</span><em id="hqCloudMeta">未登录</em></button>
     <button class="hqpill" id="hqShortcut" type="button" data-hq-tab="general" data-hq-sec="shortcutSec"><i class="hqdot" style="--hq:var(--bbz)"></i><span>背点识图</span><em>iPhone</em></button>
     <button class="hqdismiss" id="hqDismiss" type="button" aria-label="收起新手引导" title="收起未设置的入口" hidden>×</button>
   </div>
@@ -218,7 +221,7 @@
       <ul class="rows" id="rows"></ul>
     </section>
 
-    <aside class="board card anim">
+    <aside class="board card anim" id="boardCard">
       <div class="panel">
         <p class="eyebrow" id="availLabel">本月可用</p>
         <p class="big" id="availBig"><span class="cur">¥</span><span id="availNum">0</span></p>
@@ -383,7 +386,8 @@
       <button class="cfgtab on" type="button" role="tab" aria-selected="true" data-ctab="general">常规</button>
       <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="book">记账</button>
       <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="ai">账房</button>
-      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="data">数据</button>
+      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="account">账户</button>
+      <button class="cfgtab" type="button" role="tab" aria-selected="false" data-ctab="about">关于</button>
     </div>
   </div>
 
@@ -406,7 +410,15 @@
   </section>
 
   <section class="csec" id="themeSec" data-cgroup="general">
-    <div class="csec-h"><b>主题配色</b><i>六套纸墨风格，挑一个看着舒服的色调</i></div>
+    <div class="csec-h"><b>外观与主题</b><i>深浅模式与六套纸墨色调，点选即刻生效</i></div>
+    <label>深浅模式 <span class="lab-note">默认跟随系统</span></label>
+    <div class="fsize-row cfg-mode-row" id="cfgModeRow" role="group" aria-label="深浅模式">
+      <button class="fsbtn on" type="button" data-cfg-mode="auto">跟随系统</button>
+      <button class="fsbtn" type="button" data-cfg-mode="light">浅色</button>
+      <button class="fsbtn" type="button" data-cfg-mode="dark">深色</button>
+    </div>
+    <div class="sub-div"></div>
+    <label class="mt">主题配色</label>
     <div class="accentRow accent-grid" id="accentRow">
       <button class="swatch on" type="button" data-accent="" aria-pressed="true" aria-label="玫瑰主题"><i style="--sw:#C25A6E"></i><span>玫瑰</span></button>
       <button class="swatch" type="button" data-accent="#A8813F" aria-pressed="false" aria-label="茶金主题"><i style="--sw:#A8813F"></i><span>茶金</span></button>
@@ -418,7 +430,7 @@
     <p class="csec-tip" id="accentTip">当前：玫瑰（淡绯宣纸底 · 温润经典），浅色与深色模式自动适配。</p>
   </section>
 
-  <section class="csec" id="chSec" data-cgroup="general">
+  <section class="csec" id="chSec" data-cgroup="book" hidden>
     <div class="csec-h"><b>账户管理</b><i>未写账户时自动选用默认账户</i></div>
     <div class="chdef">
       <div class="chrow"><span>支出</span><div class="chopts" id="defExpRow"></div></div>
@@ -480,15 +492,23 @@
     <p class="csec-tip" id="installCfgTip">Chrome / Edge 点击可直接唤出系统安装弹窗；iPhone Safari 会展示底部引导。</p>
   </section>
 
-  <section class="csec cfg-ver-sec" id="verSec" data-cgroup="general">
-    <div class="csec-h"><b>关于与更新</b><i>版本记录、用户协议与隐私政策</i></div>
+  <section class="csec" id="aboutQuickSec" data-cgroup="about" hidden>
+    <div class="csec-h"><b>使用指南与开源</b><i>随时重看新手教程，或访问项目开源仓库</i></div>
+    <div class="about-quick-grid">
+      <button class="legal-btn" id="replayTourBtn" type="button">重看新手教程<span>开始 ›</span></button>
+      <a class="legal-btn" id="githubRepoLink" href="https://github.com/yuntunovo/lengshao-ledger" target="_blank" rel="noopener noreferrer">GitHub 仓库（GPL-3.0）<span>访问 ›</span></a>
+    </div>
+  </section>
+
+  <section class="csec cfg-ver-sec" id="verSec" data-cgroup="about" hidden>
+    <div class="csec-h"><b>协议与版本记录</b><i>用户协议、隐私政策与历史更新</i></div>
     <div class="legal-links">
       <button class="legal-btn" id="termsBtn" type="button">《用户协议》<span>查看 ›</span></button>
       <button class="legal-btn" id="privacyBtn" type="button">《隐私政策》<span>查看 ›</span></button>
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.3.0">v5.3.0</span>
+      <span class="vver" id="vVer" data-ver="v5.4.2">v5.4.2</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -496,7 +516,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.3.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.4.2</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -579,8 +599,11 @@
   <!-- 分组 3：账房 -->
   <section class="csec" id="aiMainSec" data-cgroup="ai" hidden>
     <div class="csec-h"><b>DeepSeek 账房</b><i>填好密钥即可对话查账、写月报与截图识票</i></div>
-    <label for="aiKey">DeepSeek 密钥 <span class="lab-note">仅存本机，不上传</span></label>
-    <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的密钥">
+    <label for="aiKey">DeepSeek 密钥 <span class="lab-note">仅存本机，不上传；下方选项均即改即用</span></label>
+    <div class="ai-key-row">
+      <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的密钥">
+      <button class="ai-key-save" id="aiSaveCfg" type="button">保存</button>
+    </div>
     <label class="mt">选择模型</label>
     <div class="row2" id="modelRow">
       <button class="modelbtn modelcard on" type="button" data-model="deepseek-flash"><b>轻快模型</b><span>Flash · 省额度，记账秒回</span></button>
@@ -603,10 +626,9 @@
     </div>
     <label for="aiPersonaCustom" class="mt">自定义人设 <span class="lab-note">选填，留空按上方性格</span></label>
     <input id="aiPersonaCustom" type="text" maxlength="60" autocomplete="off" placeholder="如：像老朋友一样说话，看到奶茶预算超标就提醒我">
-    <button class="save" id="aiSaveCfg" type="button">保存账房设置</button>
   </section>
 
-  <section class="csec" id="ruleSec" data-cgroup="ai" hidden>
+  <section class="csec" id="ruleSec" data-cgroup="book" hidden>
     <div class="csec-h"><b>本地识别规则</b><i>自定义关键词归类，优先于内置规则生效</i></div>
     <div class="rule-add">
       <input id="ruleKw" type="text" maxlength="12" placeholder="关键词，如：山姆、拼车" autocomplete="off">
@@ -619,7 +641,7 @@
   </section>
 
   <!-- 分组 4：数据（主推账号自动云备份 + 显性可展开本地备份 + 清除数据） -->
-  <section class="csec" id="cloudSec" data-cgroup="data" hidden>
+  <section class="csec" id="cloudSec" data-cgroup="account" hidden>
     <div class="csec-h"><b>云端自动备份 <span class="rec-tag">推荐</span></b><i>登录后每次记账自动加密上传，保留最近 3 份并清理过期旧备份</i></div>
 
     <!-- 未登录态 -->
@@ -683,7 +705,7 @@
   </section>
 
 
-  <section class="csec" id="sharedSec" data-cgroup="data" hidden>
+  <section class="csec" id="sharedSec" data-cgroup="account" hidden>
     <div class="csec-h"><b>双人 / 闺蜜共享账本</b><i>独立加密合账空间，实时算清谁多垫了多少，不影响私房主账本</i></div>
     <div id="shSetupBox">
       <label for="shRoomIn">房间名 <span class="lab-note">如：东京之旅、我们的小窝</span></label>
@@ -711,7 +733,7 @@
     </div>
   </section>
 
-  <section class="csec bksec" id="bkSec" data-cgroup="data" hidden>
+  <section class="csec bksec" id="bkSec" data-cgroup="account" hidden>
     <div class="csec-h"><b>本地备份与导出</b><i>JSON 完整备份与 Excel 表格导出</i></div>
     <div class="bk" id="bkCard">
       <div class="bk-btns">
@@ -734,7 +756,7 @@
     </div>
   </section>
 
-  <section class="csec wipe-sec" data-cgroup="data" hidden>
+  <section class="csec wipe-sec" data-cgroup="account" hidden>
     <div class="csec-h"><b>清除本机数据</b><i>清空这台设备上的账本、设置与对话</i></div>
     <button class="wipe-btn" id="wipeBtn" type="button">清除本机数据</button>
     <p class="csec-tip">清除后无法找回，动手前记得先留一份备份。</p>
@@ -742,6 +764,24 @@
 
 </section>
   <footer class="foot-mark">Created by 冷少 &copy; 2026</footer>
+
+<div class="tour-box" id="tourBox" hidden role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
+  <div class="tour-card">
+    <div class="tour-head">
+      <span class="tour-step-tag" id="tourStepTag">1 / 5</span>
+      <b id="tourTitle">随口就能记一笔</b>
+      <button type="button" class="ios-tip-x" id="tourCloseBtn" aria-label="关闭新手教程" title="关闭新手教程，不再自动弹出">×</button>
+    </div>
+    <p class="tour-body" id="tourBody"></p>
+    <div class="tour-foot">
+      <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+      <div class="tour-acts">
+        <button type="button" class="tour-btn ghost" id="tourPrevBtn">上一步</button>
+        <button type="button" class="tour-btn" id="tourNextBtn">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
 </div>
 
 <!-- ===== 底部悬浮 iOS 液态玻璃双主视图 Dock ===== -->
@@ -1001,6 +1041,9 @@
       <button type="button" class="ios-tip-x" id="iosTipClose" aria-label="关闭">×</button>
     </div>
     <p id="iosTipBody">1. 点 Safari 底部工具栏的 <b>分享</b> 或菜单按钮<br>2. 选择 <b>「添加到主屏幕」</b> 即可独立全屏使用</p>
+    <div class="ios-tip-foot" id="iosTipFoot" hidden>
+      <button type="button" class="ios-tip-never" id="iosTipNever">不再提醒</button>
+    </div>
   </div>
   <span class="ios-tip-arrow" id="iosTipArrow" aria-hidden="true"></span>
 </div>
@@ -1099,14 +1142,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.3.0/lib/catalog.js"></script>
-<script defer src="assets/v5.3.0/lib/parse.js"></script>
-<script defer src="assets/v5.3.0/lib/calc.js"></script>
-<script defer src="assets/v5.3.0/lib/theme.js"></script>
-<script defer src="assets/v5.3.0/lib/features.js"></script>
-<script defer src="assets/v5.3.0/lib/shared.js"></script>
-<script defer src="assets/v5.3.0/lib/backup.js"></script>
-<script defer src="assets/v5.3.0/app.js"></script>
+<script defer src="assets/v5.4.2/lib/catalog.js"></script>
+<script defer src="assets/v5.4.2/lib/parse.js"></script>
+<script defer src="assets/v5.4.2/lib/calc.js"></script>
+<script defer src="assets/v5.4.2/lib/theme.js"></script>
+<script defer src="assets/v5.4.2/lib/features.js"></script>
+<script defer src="assets/v5.4.2/lib/shared.js"></script>
+<script defer src="assets/v5.4.2/lib/backup.js"></script>
+<script defer src="assets/v5.4.2/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){
