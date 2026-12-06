@@ -1392,8 +1392,9 @@ function renderWeek(){
     $('weekWorst').innerHTML='本周最大单笔支出：<b>暂无冲动花销</b>';
     $('weekVerdict').innerHTML='这周花的都是踏踏实实的必要开销，自律感拉满。'+(trend?'和上周同期比，'+esc(trend.replace(/^，/,''))+'。':''); return;
   }
-  var c=CATALL[worst.cat], wnm=(c.pname?c.pname+'·'+c.name:(c.name||''));
-  $('weekWorst').innerHTML='本周最大单笔支出：<b>「'+wnm+' ¥'+money(worst.amount)+'」（'+CHMAP[worst.ch].name+'）</b>';
+  var c=CATALL[worst.cat]||{name:'其他'}, wnm=(c.pname?c.pname+'·'+c.name:(c.name||'其他'));
+  var chName=(CHMAP[worst.ch]&&CHMAP[worst.ch].name)||'账户';
+  $('weekWorst').innerHTML='本周最大单笔支出：<b>「'+wnm+' ¥'+money(worst.amount)+'」（'+chName+'）</b>';
   var year=round2(worst.amount*52);
   $('weekVerdict').innerHTML='如果每周都来这么一笔，一年累计约 <b>¥'+money(year)+'</b>，相当于<b>'+lifeEq(year)+'</b>（按日均 ¥30 算约 '+Math.floor(year/30)+' 天饭钱）。';
 }
@@ -2975,6 +2976,7 @@ function bindAI(){
     clearTimeout(sb._t);
     sb._t=setTimeout(function(){ sb.classList.remove('done'); sb.textContent='保存'; },1500);
     paintAIStatus();
+    refreshCapBadges();
     toast(k?'密钥已保存，账房已连上 DeepSeek':'密钥已清除，已切回本地记账','ok');
   });
 
@@ -3138,7 +3140,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.6.0/lib/sync.js';
+      s.src='assets/v5.7.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3898,7 +3900,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.6.0'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.7.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -4267,9 +4269,11 @@ function bindAI(){
   (function initGuidedTour(){
     var TOUR_DONE_KEY='pink-ledger-tour-done';
     var box=$('tourBox'), tagEl=$('tourStepTag'), titleEl=$('tourTitle'), bodyEl=$('tourBody'), dotsEl=$('tourDots');
+    /* 教程卡移出 .wrap 的动画堆叠上下文，保证卡片始终在遮罩之上，也避免 fixed 定位被祖先 transform 带偏 */
+    if(box&&box.parentNode!==document.body) document.body.appendChild(box);
     var prevBtn=$('tourPrevBtn'), nextBtn=$('tourNextBtn'), closeBtn=$('tourCloseBtn');
     var launchBtn=$('tourLaunchBtn'), replayBtn=$('replayTourBtn');
-    var stepIdx=0, activeHl=null;
+    var stepIdx=0, activeHl=null, shade=null;
     function detectDeviceMode(){
       var w=window.innerWidth||390;
       var fine=false;
@@ -4280,106 +4284,78 @@ function bindAI(){
     }
     function getTourSteps(){
       var dm=detectDeviceMode();
-      if(dm==='desktop'){
-        return [
-          {
-            title:'键盘随手就能记一笔',
-            body:'在输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。按 <b>N</b> 随时聚焦记账、按 <b>/</b> 搜索，还能直接 <b>Ctrl+V / ⌘V</b> 粘贴账单截图自动入账。',
-            view:'book',
-            selector:'#ledgerCard .addbar'
-          },
-          {
-            title:'鼠标改账、核对余额与笔笔攒',
-            body:'鼠标移到任意流水上点右侧<b>「改」</b>，或直接<b>双击该行</b>即可编辑。点右侧钱袋金额可核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存取或转回。',
-            view:'book',
-            selector:'#wallet'
-          },
-          {
-            title:'实时看板与月度报告',
-            body:'电脑端右侧始终展示实时结余与钱袋看板，点顶部导航<b>「洞察」</b>可直达下方月报与日历热力图，花销大头一目了然。',
-            view:'insight',
-            selector:'#summaryPanel'
-          },
-          {
-            title:'右侧「账房」随时查账',
-            body:'点顶部<b>「账房」</b>或按 <b>⌘K / Ctrl+K</b> 从右侧唤出账房边栏，聊天查账、改账或贴图都顺手（在「设置 → 账房」填入 DeepSeek 密钥即可用）。',
-            view:'book',
-            selector:'#aiFab'
-          },
-          {
-            title:'云端防丢与双人合账',
-            body:'账本默认只存在本机。在左侧边栏点<b>「账户」</b>注册登录后，每次记账自动加密备份到云端，手机电脑随时同步；还能和对象或闺蜜开双人合账。',
-            view:'settings',
-            cfgTab:'account',
-            cfgSec:'cloudSec',
-            selector:'#cloudSec'
-          }
-        ];
-      }
-      if(dm==='tablet'){
-        return [
-          {
-            title:'随口或点选就能记一笔',
-            body:'在左侧输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个按钮还支持<b>语音记账</b>与<b>上传账单截图</b>。',
-            view:'book',
-            selector:'#ledgerCard .addbar'
-          },
-          {
-            title:'改账、核对余额和笔笔攒',
-            body:'把流水条<b>往左轻轻一滑</b>就能编辑或删除。右侧钱袋点击金额可直接核对余额；支付宝旁的<b>笔笔攒</b>可随时存入、删除或转回支付宝。',
-            view:'book',
-            selector:'#wallet'
-          },
-          {
-            title:'右侧看板与下方月报洞察',
-            body:'平板横屏下右侧实时展示结余和花销占比，点底部<b>「洞察」</b>可直达月报与冷静期，帮你稳住消费节奏。',
-            view:'insight',
-            selector:'#summaryPanel'
-          },
-          {
-            title:'随时喊「账房」帮你查账',
-            body:'点底栏右侧<b>「账房」</b>即可聊天查账、改账或贴图（在「设置 → 账房」填好 DeepSeek 密钥即可开启）。',
-            view:'book',
-            selector:'#aiFab'
-          },
-          {
-            title:'云端防丢与双人合账',
-            body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后自动加密备份到云端，平板手机随时接力记账，也支持双人合账。',
-            view:'settings',
-            cfgTab:'account',
-            cfgSec:'cloudSec',
-            selector:'#cloudSec'
-          }
-        ];
-      }
+      var mobile=dm==='mobile', tablet=dm==='tablet';
+      function body(m,t,d){ return mobile?m:(tablet?t:d); }
       return [
         {
-          title:'随口就能记一笔',
-          body:'在顶部输入框像发消息一样写就行，比如<b>「奶茶 15 微信」</b>或<b>「银行卡里有 500」</b>。右边两个小按钮还能直接<b>语音记账</b>或<b>上传账单截图</b>自动识别。',
+          title:'先把账户余额填准',
+          body:body(
+            '在底部「洞察」的「账户余额」里，点微信、支付宝、银行卡和现金的金额，把实际余额填上。余额是后面记账、可花额和月报的地基。',
+            '在底部「洞察」的「账户余额」里，点每个账户的金额，填入实际余额。余额填准了，后面的记账和月报才有意义。',
+            '先看右侧「账户余额」，点微信、支付宝、银行卡或现金的金额，把实际余额填上。余额是整套账本的地基。'
+          ),
+          view:mobile?'insight':'book',
+          selector:'#wallet'
+        },
+        {
+          title:'再定本月储蓄目标',
+          body:body(
+            '回到「记账」，在顶部「本月储蓄」填一个这个月想存下的数，可支配总额和每天可用额度会自动扣掉它。',
+            '回到「记账」，在顶部「本月储蓄」填这个月想存下的金额；可支配总额和日均可用会自动扣掉这笔。',
+            '右上方「本月储蓄」填这个月想存下的金额；可支配总额和每天可用额度会自动扣掉它。'
+          ),
+          view:'book',
+          selector:'#saveInput'
+        },
+        {
+          title:'一句话记账与默认账户',
+          body:body(
+            '在输入框写「奶茶 15 微信」就能记；不写账户时会走默认账户，右侧两个按钮还支持语音和识图。默认账户可在「设置 → 记账 → 账户管理」改。',
+            '在输入框写「奶茶 15 微信」就能记；不写账户会自动选默认账户，语音和识图也能直接入账，默认账户在设置里改。',
+            '在输入框写「奶茶 15 微信」就能记；不写账户会自动选默认账户。按 N 聚焦记账，按 / 搜索，Ctrl+V / ⌘V 可粘贴账单截图。'
+          ),
           view:'book',
           selector:'#ledgerCard .addbar'
         },
         {
-          title:'改账、核对余额和笔笔攒',
-          body:'记错了想改或删？把流水条<b>往左一滑</b>就能编辑。点击各个钱袋里的金额可直接核对余额；支付宝旁的<b>笔笔攒</b>按钮支持随时存入、删除或转回支付宝。',
-          view:'book',
-          selector:'#wallet'
+          title:'看懂钱花去哪了',
+          body:body(
+            '「洞察」里的月报会算清每日支出热力图、月底现金流预测、花销大头和本月结余。',
+            '「洞察」里的月报会算清每日支出热力图、月底现金流预测和花销大头，帮你稳住节奏。',
+            '顶部「洞察」会直达月报：每日热力图、月底现金流预测、花销大头和结余都在这一块。'
+          ),
+          view:'insight',
+          selector:'#reportCard .heatwrap'
         },
         {
-          title:'看懂钱都花去哪了',
-          body:'点底部<b>「洞察」</b>，每天还能花多少、花销大头、本月结余和月报都会自动算清楚；纠结要不要买的大件还可以先放进「冷静期」缓一缓。',
-          view:'insight',
-          selector:'#summaryPanel'
+          title:'双人 / 闺蜜共享账本',
+          body:body(
+            '到「设置 → 账户 → 双人 / 闺蜜共享账本」，用同一个房间名和口令就能合账，谁多垫多少会自动结算。',
+            '到「设置 → 账户 → 双人 / 闺蜜共享账本」，填同一个房间名和口令就能合账，谁多垫多少会自动结算。',
+            '左侧「账户」里有「双人 / 闺蜜共享账本」，同一个房间名和口令即可合账，结算差额会自动算清。'
+          ),
+          view:'settings',
+          cfgTab:'account',
+          cfgSec:'sharedSec',
+          selector:'#sharedSec'
         },
         {
           title:'随时喊「账房」帮你查账',
-          body:'点右下角<b>「账房」</b>可以像聊天一样查账、改账或贴图（在「设置 → 账房」里填好自己的 DeepSeek 密钥就能开启）。',
+          body:body(
+            '点右下角「账房」可以聊天查账、改账或贴图；在「设置 → 账房」填好 DeepSeek 密钥就能用。',
+            '点底栏「账房」可以聊天查账、改账或贴图；在「设置 → 账房」填好 DeepSeek 密钥就能开启。',
+            '顶部「账房」或 ⌘K / Ctrl+K 可唤出右侧边栏，聊天查账、改账、贴图都顺手。'
+          ),
           view:'book',
           selector:'#aiFab'
         },
         {
-          title:'云端防丢与双人合账',
-          body:'账本默认只存在本机。到<b>「设置 → 账户」</b>注册登录后，每次记账都会自动加密备份到云端，换手机不怕丢；下面还能和对象或闺蜜开双人合账。',
+          title:'最后开启云端防丢',
+          body:body(
+            '到「设置 → 账户」登录后，每次记账都会自动加密备份到云端，换手机也能恢复；本地数据仍由你掌握。',
+            '到「设置 → 账户」登录后，每次记账会自动加密备份到云端，平板和手机都能接力，换设备也不怕丢。',
+            '左侧「账户」里登录后，每次记账自动加密备份到云端；换电脑或手机都能恢复，服务端只保存密文。'
+          ),
           view:'settings',
           cfgTab:'account',
           cfgSec:'cloudSec',
@@ -4396,8 +4372,42 @@ function bindAI(){
       try{ localStorage.setItem(TOUR_DONE_KEY,'1'); }catch(e){}
       paintLaunchPill();
     }
+    function ensureShade(){
+      if(!shade){
+        shade=document.createElement('div');
+        shade.id='tourShade';
+        shade.className='tour-shade';
+        shade.innerHTML='<i></i><i></i><i></i><i></i>';
+        document.body.appendChild(shade);
+      }
+      shade.hidden=false;
+      return shade;
+    }
+    function hideShade(){ if(shade) shade.hidden=true; }
+    function updateSpotlight(){
+      if(!activeHl||!box||box.hidden){ hideShade(); return; }
+      var r=activeHl.getBoundingClientRect();
+      var vw=window.innerWidth||0, vh=window.innerHeight||0;
+      if(!vw||!vh||r.bottom<0||r.top>vh){ hideShade(); return; }
+      var pad=8;
+      var l=Math.max(0,r.left-pad), t=Math.max(0,r.top-pad);
+      var rr=Math.min(vw,r.right+pad), bb=Math.min(vh,r.bottom+pad);
+      var s=ensureShade(), p=s.children;
+      p[0].style.cssText='left:0;top:0;width:100%;height:'+t+'px';
+      p[1].style.cssText='left:0;top:'+bb+'px;width:100%;height:'+Math.max(0,vh-bb)+'px';
+      p[2].style.cssText='left:0;top:'+t+'px;width:'+l+'px;height:'+Math.max(0,bb-t)+'px';
+      p[3].style.cssText='left:'+rr+'px;top:'+t+'px;width:'+Math.max(0,vw-rr)+'px;height:'+Math.max(0,bb-t)+'px';
+      /* 目标靠近底部时把教程卡抬到顶部，避免挡住正在介绍的区域 */
+      box.classList.toggle('tour-top', r.bottom>vh-88 && r.top>96);
+    }
+    var _spotRaf=0;
+    function scheduleSpotlight(){
+      if(_spotRaf) return;
+      _spotRaf=requestAnimationFrame(function(){ _spotRaf=0; updateSpotlight(); });
+    }
     function clearHl(){
       if(activeHl){ activeHl.classList.remove('tour-hl'); activeHl=null; }
+      hideShade();
     }
     function paintLaunchPill(){
       if(launchBtn) launchBtn.hidden=isTourDone();
@@ -4406,6 +4416,7 @@ function bindAI(){
       stepIdx=Math.max(0,Math.min(STEPS.length-1,i));
       var st=STEPS[stepIdx];
       clearHl();
+      if(box) box.classList.remove('tour-top');
       openSheet(false);
       if(st.view==='settings'){
         if(window.__openAISettings) window.__openAISettings(st.cfgTab||'account',st.cfgSec||'');
@@ -4423,11 +4434,16 @@ function bindAI(){
       if(box) box.hidden=false;
       setTimeout(function(){
         var target=st.selector?document.querySelector(st.selector):null;
+        if(target&&target.getBoundingClientRect().height<12){
+          target=target.closest('.board,.report,.csec,.card')||target;
+        }
         if(target){
           target.classList.add('tour-hl');
           activeHl=target;
           var block=(target.getBoundingClientRect().height>window.innerHeight*0.6)?'start':'center';
           try{ target.scrollIntoView({behavior:'smooth',block:block}); }catch(e){}
+          setTimeout(updateSpotlight,420);
+          setTimeout(updateSpotlight,760);
         }
         if(box){ try{ box.focus({preventScroll:true}); }catch(e){ try{ box.focus(); }catch(_e){} } }
       },120);
@@ -4464,6 +4480,8 @@ function bindAI(){
       else finishTour(true);
     });
     paintLaunchPill();
+    document.addEventListener('scroll',scheduleSpotlight,true);
+    window.addEventListener('resize',scheduleSpotlight);
   })();
 
   /* ==================== v5.0 RC1: 《用户协议》与《隐私政策》 ==================== */
@@ -5904,7 +5922,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.6.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.7.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');
@@ -5939,7 +5957,7 @@ if(themeMq){
     if(e.key==='Escape'&&wrap&&wrap.classList.contains('open')) closeVPanel();
   });
 
-  /* 全局字号调节（默认精巧小一号，支持 极小/精巧/标准/偏大 四档） */
+  /* 全局字号调节（默认标准，支持 极小/精巧/标准/偏大 四档） */
   (function(){
     var FSIZE_KEY='pink-ledger-fsize';
     var labels={xs:'极小',sm:'精巧',md:'标准',lg:'偏大'};
@@ -5955,6 +5973,8 @@ if(themeMq){
         Array.prototype.forEach.call(row.querySelectorAll('.fsbtn'),function(b){
           b.classList.toggle('on',b.getAttribute('data-fs')===v);
         });
+        var note=row.parentElement&&row.parentElement.querySelector('label.mt .lab-note');
+        if(note) note.textContent=(v==='md')?'默认标准':'当前「'+labels[v]+'」';
       }
       if(notify) toast('字号已设为「'+labels[v]+'」','ok');
     }
