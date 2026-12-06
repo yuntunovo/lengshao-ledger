@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.7.0/style.css">
+<link rel="stylesheet" href="assets/v5.7.1/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -475,7 +475,7 @@
       <button class="bkbtn ghost" id="copyInboxUrlBtn" type="button">复制接口地址</button>
       <button class="bkbtn ghost" id="resetInboxTokenBtn" type="button" style="flex:0 0 auto;padding:9px 11px">重置</button>
     </div>
-    <p class="csec-tip" id="inboxTokenTip">先去「数据」页登录云备份账号，就能拿到专属密钥啦。</p>
+    <p class="csec-tip" id="inboxTokenTip">先去「账户」页登录云端备份账号，就能生成快捷指令专属 Token（密钥）啦。</p>
     <details class="cfg-adv fold-pill">
       <summary><span>3 步启用教程</span><em class="fold-tag">展开 ▾</em></summary>
       <ol class="sc-steps">
@@ -522,7 +522,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.7.0">v5.7.0</span>
+      <span class="vver" id="vVer" data-ver="v5.7.1">v5.7.1</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -530,7 +530,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.7.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.7.1</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -615,9 +615,10 @@
     <div class="csec-h"><b>DeepSeek 账房</b><i>填好密钥即可对话查账、写月报与截图识票</i></div>
     <label for="aiKey">DeepSeek 密钥 <span class="lab-note">仅存本机，不上传；下方选项均即改即用</span></label>
     <div class="ai-key-row">
-      <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的密钥">
+      <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 sk- 开头的 API Key">
       <button class="ai-key-save" id="aiSaveCfg" type="button">保存</button>
     </div>
+    <p class="csec-tip">还没密钥？前往 <a class="inline-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">DeepSeek 开放平台 ↗</a>（新注册常送 6 元体验额度）→ 左侧「API keys」新建并复制 <code>sk-</code> 密钥即可。</p>
     <label class="mt">选择模型</label>
     <div class="row2" id="modelRow">
       <button class="modelbtn modelcard on" type="button" data-model="deepseek-flash"><b>轻快模型</b><span>Flash · 省额度，记账秒回</span></button>
@@ -643,7 +644,7 @@
   </section>
 
   <section class="csec" id="ruleSec" data-cgroup="book" hidden>
-    <div class="csec-h"><b>本地识别规则</b><i>自定义关键词归类，优先于内置规则生效</i></div>
+    <div class="csec-h"><b>本地识别规则</b><i>记账提到你设的词（如「山姆」「拼车」）时，优先按你的习惯自动归类</i></div>
     <div class="rule-add">
       <input id="ruleKw" type="text" maxlength="12" placeholder="关键词，如：山姆、拼车" autocomplete="off">
       <select id="ruleCat" aria-label="归属分类"></select>
@@ -713,14 +714,14 @@
     <p class="csec-tip" id="syncStatus">密码仅在本地生成加密密钥，请务必牢记（详情见《隐私政策》）。</p>
     <details class="cfg-adv fold-pill">
       <summary><span>高级选项（自定义同步地址）</span><em class="fold-tag">展开 ▾</em></summary>
-      <label for="syncUrl" class="mt">同步地址 <span class="lab-note">默认 /api/sync，一般无需修改</span></label>
+      <label for="syncUrl" class="mt">同步地址 <span class="lab-note">默认 /api/sync（仅自建 Cloudflare Worker 后端时才需修改）</span></label>
       <input id="syncUrl" type="text" autocomplete="off" spellcheck="false" placeholder="/api/sync">
     </details>
   </section>
 
 
   <section class="csec" id="sharedSec" data-cgroup="account" hidden>
-    <div class="csec-h"><b>双人 / 闺蜜共享账本</b><i>独立加密合账空间，实时算清谁多垫了多少，不影响私房主账本</i></div>
+    <div class="csec-h"><b>双人 / 闺蜜共享账本</b><i>端到端加密的独立合账空间，自动算清谁多垫了多少，与私房主账本互不影响</i></div>
     <div id="shSetupBox">
       <label for="shRoomIn">房间名 <span class="lab-note">如：东京之旅、我们的小窝</span></label>
       <input id="shRoomIn" type="text" maxlength="16" placeholder="输入房间名" autocomplete="off">
@@ -748,7 +749,7 @@
   </section>
 
   <section class="csec bksec" id="bkSec" data-cgroup="account" hidden>
-    <div class="csec-h"><b>本地备份与导出</b><i>JSON 完整备份与 Excel 表格导出</i></div>
+    <div class="csec-h"><b>本地备份与导出</b><i>导出 JSON 完整备份（可无损还原）或 CSV 表格（Excel 可直接打开）</i></div>
     <div class="bk" id="bkCard">
       <div class="bk-btns">
         <button class="bkbtn" id="bkJsonOut" type="button">导出 JSON 备份</button>
@@ -855,12 +856,17 @@
 
   <div class="aiguide" id="aiGuideCard" hidden>
     <div class="aiguide-h">
-      <b>还没填 DeepSeek 密钥 · 目前用本机规则记账</b>
+      <b>还没填 DeepSeek API Key · 当前用本机规则记账</b>
       <button class="aiguide-x" id="aiGuideClose" type="button" aria-label="关闭提示">×</button>
     </div>
-    <p>填好密钥就能对话查账、写月报和截图识账。去 DeepSeek 开放平台充几块钱就能用很久，密钥只留在你的设备里。</p>
+    <p>填好 API Key 就能对话查账、写月报和截图识账。新注册 DeepSeek 开放平台一般会送 <b>6 元体验额度</b>，日常记账查账够用很久；密钥只存在本机，不上传。</p>
+    <ol class="aiguide-steps">
+      <li>点下方打开 <b>DeepSeek 开放平台</b> 注册并登录</li>
+      <li>左侧进入 <b>API keys</b> → 点「创建 API key」随便起个名字</li>
+      <li>复制 <code>sk-</code> 开头的密钥，点 <b>「去填密钥」</b> 粘贴保存即可</li>
+    </ol>
     <div class="aiguide-act">
-      <a class="aiguide-link" href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer">前往 DeepSeek 开放平台 ↗</a>
+      <a class="aiguide-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">去 DeepSeek 拿密钥 ↗</a>
       <button class="aiguide-go" id="aiGuideGoCfg" type="button">去填密钥</button>
     </div>
   </div>
@@ -966,7 +972,7 @@
     <div class="sec-pane" id="secPane2fa" hidden>
       <div class="sec-block">
         <div class="sec-block-h">
-          <div><b>验证器应用（TOTP）</b><span>支持 Google Authenticator、Authy、1Password 等</span></div>
+          <div><b>验证器应用（TOTP）</b><span>登录时输入 6 位动态码，支持 Google Authenticator、Authy、1Password 等</span></div>
           <em class="sec-badge" id="totpStateBadge">未开启</em>
         </div>
         <div id="totpOffArea">
@@ -990,7 +996,7 @@
 
       <div class="sec-block">
         <div class="sec-block-h">
-          <div><b>通行密钥（Passkey）</b><span>使用 Face ID、触控 ID 或设备锁一键验证</span></div>
+          <div><b>通行密钥（Passkey）</b><span>用本机 Face ID、触控 ID 或设备锁屏密码一步确认</span></div>
           <em class="sec-badge" id="pkStateBadge">0 个</em>
         </div>
         <ul class="sec-pk-list" id="pkList"></ul>
@@ -1001,7 +1007,7 @@
 
     <!-- 面板 2：用原密码修改密码 -->
     <div class="sec-pane" id="secPanePwd" hidden>
-      <p class="sec-desc">修改密码后，本机将自动用新密码重新加密并更新云端备份，账本数据不会丢失。</p>
+      <p class="sec-desc">修改密码后，本机会自动用新密码重新加密（AES-256-GCM）并覆盖更新云端备份，账本数据不会丢失。</p>
       <div class="sec-field">
         <label for="chgOldPwd">原密码</label>
         <input id="chgOldPwd" type="password" autocomplete="current-password" placeholder="输入当前密码">
@@ -1019,7 +1025,7 @@
 
     <!-- 面板 3：忘记密码 · 注销原账号并迁移到新账号 -->
     <div class="sec-pane" id="secPaneMigrate" hidden>
-      <p class="sec-desc">零知识加密无法找回原密码，但本机账本完好无损。注册新账号后，本机全部账目将立即加密迁入新账号。</p>
+      <p class="sec-desc">账号采用端到端零知识加密，服务端不保存明文密码，因此无法直接找回原密码；但你本机的账本数据完好无损，注册新账号后会自动把本机全部账目加密迁过去。</p>
       <div class="sec-field">
         <label for="migNewUser">新账号名</label>
         <input id="migNewUser" type="text" autocomplete="username" spellcheck="false" placeholder="3–32 位字母、数字或邮箱">
@@ -1156,14 +1162,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.7.0/lib/catalog.js"></script>
-<script defer src="assets/v5.7.0/lib/parse.js"></script>
-<script defer src="assets/v5.7.0/lib/calc.js"></script>
-<script defer src="assets/v5.7.0/lib/theme.js"></script>
-<script defer src="assets/v5.7.0/lib/features.js"></script>
-<script defer src="assets/v5.7.0/lib/shared.js"></script>
-<script defer src="assets/v5.7.0/lib/backup.js"></script>
-<script defer src="assets/v5.7.0/app.js"></script>
+<script defer src="assets/v5.7.1/lib/catalog.js"></script>
+<script defer src="assets/v5.7.1/lib/parse.js"></script>
+<script defer src="assets/v5.7.1/lib/calc.js"></script>
+<script defer src="assets/v5.7.1/lib/theme.js"></script>
+<script defer src="assets/v5.7.1/lib/features.js"></script>
+<script defer src="assets/v5.7.1/lib/shared.js"></script>
+<script defer src="assets/v5.7.1/lib/backup.js"></script>
+<script defer src="assets/v5.7.1/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

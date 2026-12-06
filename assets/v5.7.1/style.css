@@ -1959,3 +1959,9 @@ body[data-view="insight"] #reportCard{
 @media (min-width:900px){
   body[data-view="insight"] .head{display:none!important}
 }
+
+/* v5.7.1 账房引导卡 3 步获取 API Key 紧凑列表样式 */
+.aiguide-steps{margin:7px 0 9px;padding:7px 10px 7px 24px;border-radius:9px;background:color-mix(in srgb,var(--rose) 5%,var(--sheet));border:1px dashed var(--line);font-size:11.5px;line-height:1.62;color:var(--ink-2)}
+.aiguide-steps li+li{margin-top:2px}
+.aiguide-steps b{color:var(--ink);font-weight:600}
+.aiguide-steps code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:0 4px;border-radius:4px;background:var(--rose-soft);color:var(--rose-deep)}
