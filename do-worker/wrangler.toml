@@ -1,0 +1,12 @@
+name = "lengshao-ledger-shared"
+main = "worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = false
+
+[exports.SharedRoom]
+type = "durable-object"
+storage = "sqlite"
+
+[[durable_objects.bindings]]
+name = "SHARED_ROOMS"
+class_name = "SharedRoom"

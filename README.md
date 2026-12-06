@@ -1,4 +1,4 @@
-# 私房账本 · Lengshao Ledger v5.7.1
+# 私房账本 · Lengshao Ledger v5.8.0
 
 本地优先的个人 / 双人记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
 
@@ -19,9 +19,9 @@
 
 | 方式 | 适合谁 | 是否需要 GitHub | 动态接口 |
 |---|---|---|---|
-| A. Cloudflare Pages 直接上传 | 只想尽快用起来 | 不需要 | 支持，需绑定 KV |
-| B. GitHub Fork + Pages Git 集成 | 想持续维护、自动部署 | 需要 | 支持，需绑定 KV |
-| C. Wrangler CLI | 熟悉命令行 | 可选 | 支持，需绑定 KV |
+| A. Cloudflare Pages 直接上传 | 只想尽快用起来 | 不需要 | 支持，需绑定 KV + Durable Object |
+| B. GitHub Fork + Pages Git 集成 | 想持续维护、自动部署 | 需要 | 支持，需绑定 KV + Durable Object |
+| C. Wrangler CLI | 熟悉命令行 | 可选 | 支持，需绑定 KV + Durable Object |
 
 **不要只开 GitHub Pages。** GitHub Pages 只能托管静态文件，不能运行仓库根目录的 `_worker.js`，因此 `/api/sync`、`/api/shared`、`/api/inbox` 都会不可用。动态后端仍然要放在 Cloudflare Pages。
 
@@ -32,7 +32,7 @@
 ### 2.1 准备
 
 1. 注册 / 登录 [Cloudflare](https://dash.cloudflare.com/)。
-2. 准备本仓库的发布包 `cloudflare-pages-v5.7.1-sync.zip`，或把源码目录打成 zip。
+2. 准备本仓库的发布包 `cloudflare-pages-v5.8.0-sync.zip`，或把源码目录打成 zip。
 3. 确认 zip 的**根目录**直接包含 `index.html`、`_worker.js`、`_routes.json`、`assets/`，不要多套一层文件夹。
 
 ### 2.2 创建 Pages 项目
@@ -43,9 +43,9 @@
 4. 把 zip 拖进上传框，点击 **Deploy**。
 5. 首次部署完成后会得到 `https://<项目名>.pages.dev`。
 
-### 2.3 绑定 KV（共享账本 / 云同步必需）
+### 2.3 绑定 KV 与 Durable Objects（共享账本 / 云同步必需）
 
-没有 KV 时，页面仍可本地记账，但云同步会返回 `KV_NOT_BOUND`。
+没有 KV 时，页面仍可本地记账，但云同步会返回 `KV_NOT_BOUND`；没有 Durable Object 时，双人共享会返回 `DO_NOT_BOUND`。
 
 1. 左侧 **Storage & Databases** → **KV** → **Create namespace**。
 2. 名称填 `lengshao-ledger-kv`。
@@ -55,7 +55,16 @@
    - **KV namespace**：选择刚创建的命名空间
 5. 保存后回到 **Deployments**，对最新部署点 **Retry deployment**，让绑定生效。
 
-### 2.4 验证
+双人共享还需要一个独立的 Durable Object Worker：
+
+1. 在项目根目录进入 `do-worker/`，运行 `npx wrangler deploy`。它会创建 `lengshao-ledger-shared` Worker 和 `SharedRoom` 命名空间。
+2. 回到 Pages 项目 → **Settings** → **Functions** → **Durable Object bindings**。
+3. 点击 **Add binding**：
+   - **Variable name**：`SHARED_ROOMS`（必须完全一致）
+   - **Durable Object namespace**：选择 `lengshao-ledger-shared_SharedRoom`
+4. 保存后重新部署一次 Pages，让 `SHARED_ROOMS` 生效。旧 `shared:` KV 房间会在第一次访问时自动迁移到 DO。
+
+### 2.5 验证
 
 打开：
 
@@ -84,7 +93,7 @@ https://<项目名>.pages.dev/
 ```bash
 git init
 git add .
-git commit -m "feat: 私房账本 v5.7.1"
+git commit -m "feat: 私房账本 v5.8.0"
 git branch -M main
 git remote add origin https://github.com/<你的用户名>/lengshao-ledger.git
 git push -u origin main
@@ -288,7 +297,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 1. 强制刷新：`Ctrl/Cmd + Shift + R`。
 2. 关闭所有账本标签页，再打开。
 3. 开发者工具 → Application → Service Workers → Unregister。
-4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.7.1`，并且 `assets/v5.7.1/` 文件已上传。
+4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.8.0`，并且 `assets/v5.8.0/` 文件已上传。
 
 ### 7.5 共享账本显示“等待对方加入”
 
@@ -317,7 +326,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 ├── _headers                   # 缓存与安全响应头
 ├── sw.js                      # Service Worker
 ├── manifest.webmanifest       # PWA 清单
-├── assets/v5.7.1/
+├── assets/v5.8.0/
 │   ├── app.js                 # 主程序与共享账本 UI
 │   ├── style.css              # 基础业务样式
 │   ├── changelog.json         # 应用内更新记录
@@ -342,10 +351,10 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 
 ```bash
 # 语法检查
-node --check assets/v5.7.1/app.js
-node --check assets/v5.7.1/lib/parse.js
-node --check assets/v5.7.1/lib/shared.js
-node --check assets/v5.7.1/lib/backup.js
+node --check assets/v5.8.0/app.js
+node --check assets/v5.8.0/lib/parse.js
+node --check assets/v5.8.0/lib/shared.js
+node --check assets/v5.8.0/lib/backup.js
 
 # 全部回归（解析、共享、备份、界面结构）
 node --test tests/*.test.js
@@ -358,7 +367,7 @@ python3 -m http.server 8788
 
 ```bash
 node - <<'NODE'
-const S = require('./assets/v5.7.1/lib/shared.js');
+const S = require('./assets/v5.8.0/lib/shared.js');
 const data = {
   items: [{
     id: 'x', kind: 'exp', note: '火锅', amount: 100,

@@ -1,5 +1,6 @@
 /**
- * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.6.0
+ * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.8.0
+ * - POST /api/shared: 双人共享房间，优先走 SHARED_ROOMS Durable Object；旧 KV 房间首次访问自动迁移
  * - POST /api/sync  : 账号注册/登录/快照列表/上传(最多保留3份自动删过期)/拉取/快捷指令密钥与收件箱拉取
  * - POST /api/inbox : iOS 快捷指令静默入账接口（文字记账 / 背点三下截图直连 DeepSeek 识图入队，零网页跳转）
  * - GET/PUT /api/sync : 保留旧版单口令 (X-Vault-Id) 兼容
@@ -722,24 +723,123 @@ async function handleLegacySync(request, env) {
 }
 
 
-async function handleSharedRoom(request, env) {
+function validSharedEnvelope(obj) {
+  return !!obj && obj.v === 1 && typeof obj.salt === 'string' && typeof obj.iv === 'string' && typeof obj.ct === 'string';
+}
+
+async function readSharedRequest(request) {
   if (request.method !== 'POST') {
-    return jsonResp({ error: 'METHOD_NOT_ALLOWED', message: '请使用 POST 请求。' }, 405, request);
+    return { response: jsonResp({ error: 'METHOD_NOT_ALLOWED', message: '请使用 POST 请求。' }, 405, request) };
   }
   const rawText = await request.text();
   if (!rawText || rawText.length > MAX_BYTES) {
-    return jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '共享账本数据超过 512 KB 上限。' }, 413, request);
+    return { response: jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '共享账本数据超过 512 KB 上限。' }, 413, request) };
   }
   let body;
   try { body = JSON.parse(rawText); } catch (e) {
-    return jsonResp({ error: 'INVALID_JSON', message: '请求体格式错误。' }, 400, request);
+    return { response: jsonResp({ error: 'INVALID_JSON', message: '请求体格式错误。' }, 400, request) };
   }
   const action = String(body.action || '').trim();
   const roomHash = String(body.roomHash || '').trim().toLowerCase();
   if (!HASH_RE.test(roomHash)) {
-    return jsonResp({ error: 'INVALID_ROOM', message: '共享房间标识无效。' }, 400, request);
+    return { response: jsonResp({ error: 'INVALID_ROOM', message: '共享房间标识无效。' }, 400, request) };
   }
+  return { body, action, roomHash };
+}
+
+async function readLegacyShared(env, roomHash) {
+  if (!env.LEDGER_KV) return null;
+  const raw = await env.LEDGER_KV.get('shared:' + roomHash);
+  if (!raw) return null;
+  try {
+    const envelope = JSON.parse(raw);
+    return validSharedEnvelope(envelope) ? envelope : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function callSharedDO(env, roomHash, payload) {
+  try {
+    const id = env.SHARED_ROOMS.idFromName(roomHash);
+    const stub = env.SHARED_ROOMS.get(id);
+    const res = await stub.fetch(new Request('https://shared-room.internal/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }));
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    return {
+      status: res.status,
+      data: data || { error: 'DO_BAD_RESPONSE', message: '共享房间服务返回异常。' }
+    };
+  } catch (e) {
+    return {
+      status: 503,
+      data: { error: 'DO_UNAVAILABLE', message: '共享房间服务暂时不可用，请稍后重试。' }
+    };
+  }
+}
+
+async function ensureSharedDO(env, roomHash) {
+  const current = await callSharedDO(env, roomHash, { action: 'pull' });
+  if (current.status !== 200 || !current.data || !current.data.empty) return current;
+
+  const legacy = await readLegacyShared(env, roomHash);
+  if (!legacy) return current;
+
+  const seeded = await callSharedDO(env, roomHash, {
+    action: 'seed',
+    envelope: legacy,
+    updatedAt: legacy.updatedAt || ''
+  });
+  if (seeded.status >= 400) return seeded;
+  return {
+    status: 200,
+    data: { ok: true, empty: false, envelope: legacy }
+  };
+}
+
+async function handleSharedRoomDO(request, env) {
+  const parsed = await readSharedRequest(request);
+  if (parsed.response) return parsed.response;
+  const { body, action, roomHash } = parsed;
+
+  if (action === 'pull') {
+    const current = await ensureSharedDO(env, roomHash);
+    if (current.status >= 400) return jsonResp(current.data, current.status, request);
+    if (!current.data || current.data.empty || !current.data.envelope) {
+      return jsonResp({ ok: true, empty: true, envelope: null }, 200, request);
+    }
+    return jsonResp({ ok: true, empty: false, envelope: current.data.envelope }, 200, request);
+  }
+
+  if (action === 'push') {
+    const envObj = body.envelope;
+    if (!validSharedEnvelope(envObj)) {
+      return jsonResp({ error: 'BAD_ENVELOPE', message: '加密信封格式不正确。' }, 400, request);
+    }
+    // 旧房间第一次被访问时，先把 KV 里的密文懒迁移到 DO，再处理本次写入。
+    const seeded = await ensureSharedDO(env, roomHash);
+    if (seeded.status >= 400) return jsonResp(seeded.data, seeded.status, request);
+    const out = await callSharedDO(env, roomHash, {
+      action: 'push',
+      envelope: envObj,
+      baseUpdatedAt: String(body.baseUpdatedAt || '').trim()
+    });
+    return jsonResp(out.data, out.status, request);
+  }
+
+  return jsonResp({ error: 'UNKNOWN_ACTION', message: '不支持的共享操作。' }, 400, request);
+}
+
+async function handleSharedRoomKV(request, env) {
+  const parsed = await readSharedRequest(request);
+  if (parsed.response) return parsed.response;
+  const { body, action, roomHash } = parsed;
   const key = 'shared:' + roomHash;
+
   if (action === 'pull') {
     const raw = await env.LEDGER_KV.get(key);
     if (!raw) return jsonResp({ ok: true, empty: true, envelope: null }, 200, request);
@@ -749,9 +849,10 @@ async function handleSharedRoom(request, env) {
     }
     return jsonResp({ ok: true, empty: false, envelope }, 200, request);
   }
+
   if (action === 'push') {
     const envObj = body.envelope;
-    if (!envObj || envObj.v !== 1 || typeof envObj.salt !== 'string' || typeof envObj.iv !== 'string' || typeof envObj.ct !== 'string') {
+    if (!validSharedEnvelope(envObj)) {
       return jsonResp({ error: 'BAD_ENVELOPE', message: '加密信封格式不正确。' }, 400, request);
     }
     const now = new Date().toISOString();
@@ -772,6 +873,7 @@ async function handleSharedRoom(request, env) {
     await env.LEDGER_KV.put(key, stored);
     return jsonResp({ ok: true, updatedAt: now, bytes: stored.length }, 200, request);
   }
+
   return jsonResp({ error: 'UNKNOWN_ACTION', message: '不支持的共享操作。' }, 400, request);
 }
 
@@ -791,10 +893,11 @@ export default {
     }
     if (url.pathname === '/api/shared' || url.pathname === '/api/shared/') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
-      if (!env || !env.LEDGER_KV) {
-        return jsonResp({ error: 'KV_NOT_BOUND', message: '未绑定 LEDGER_KV 命名空间。' }, 503, request);
+      if (!env || (!env.SHARED_ROOMS && !env.LEDGER_KV)) {
+        return jsonResp({ error: 'DO_NOT_BOUND', message: '未绑定共享房间 Durable Object（SHARED_ROOMS），请在 Cloudflare Pages 设置中绑定。' }, 503, request);
       }
-      return handleSharedRoom(request, env);
+      if (env.SHARED_ROOMS) return handleSharedRoomDO(request, env);
+      return handleSharedRoomKV(request, env);
     }
     if (url.pathname === '/api/inbox' || url.pathname === '/api/inbox/') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
