@@ -1,0 +1,56 @@
+name: Release v5.2.3
+
+on:
+  push:
+    paths:
+      - .github/workflows/release-v5.2.3.yml
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download v5.2.3 package
+        run: |
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/ledger.zip "https://aka.doubaocdn.com/s/yT6CvOb51T"
+          rm -rf /tmp/ledger && mkdir -p /tmp/ledger
+          unzip -q /tmp/ledger.zip -d /tmp/ledger
+          test -f /tmp/ledger/index.html
+          test -f /tmp/ledger/sw.js
+
+      - name: Sync source tree
+        run: |
+          rsync -a --delete --exclude='.git' --exclude='.github' /tmp/ledger/ ./
+          test ! -d assets/v5.2.0
+          test -d assets/v5.2.3
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "release: v5.2.3 多设备适配与全站字号联动"
+            git push
+          fi
+
+      - name: Update repository description
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sS -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/yuntunovo/lengshao-ledger \
+            -d '{"description":"本地优先的个人 / 双人记账 PWA，支持一句话记账、AA 分摊、端到端加密同步与 Cloudflare Pages 部署。"}' \
+            -o /tmp/repo.json -w "%{http_code}\n"
+          cat /tmp/repo.json
