@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.2.3/style.css">
+<link rel="stylesheet" href="assets/v5.3.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -396,7 +396,7 @@
     </div>
     <p class="csec-tip" id="namePrev">当前名称：「我的账本」</p>
     <div class="sub-div"></div>
-    <label class="mt">字号大小 <span class="lab-note" id="fsizeNote">当前：标准</span></label>
+    <label class="mt">字号大小 <span class="lab-note">默认标准</span></label>
     <div class="fsize-row" id="fsizeRow" role="group" aria-label="字号大小">
       <button class="fsbtn" type="button" data-fs="xs">极小</button>
       <button class="fsbtn" type="button" data-fs="sm">精巧</button>
@@ -488,7 +488,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.2.3">v5.2.3</span>
+      <span class="vver" id="vVer" data-ver="v5.3.0">v5.3.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -496,7 +496,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.2.3</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.3.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -628,9 +628,20 @@
       <input id="cloudUser" type="text" autocomplete="username" spellcheck="false" placeholder="如：lengshao">
       <label for="cloudPass" class="mt">密码 <span class="lab-note">至少 6 位，用于本地加密，请牢记</span></label>
       <input id="cloudPass" type="password" autocomplete="current-password" spellcheck="false" placeholder="输入密码">
+      <div class="cloud-2fa-login" id="cloud2faLoginBox" hidden>
+        <p class="csec-tip" id="cloud2faLoginTip">该账号已开启二级验证，请输入验证器 6 位动态码或使用通行密钥。</p>
+        <div class="cloud-2fa-row" id="cloud2faTotpRow">
+          <input id="cloud2faCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位动态码">
+          <button class="bkbtn" id="cloud2faSubmitBtn" type="button">验证登录</button>
+        </div>
+        <button class="bkbtn ghost cloud-2fa-pkbtn" id="cloud2faPasskeyBtn" type="button" hidden>使用通行密钥验证（Face ID / 指纹）</button>
+      </div>
       <div class="bk-btns sync-btns">
         <button class="bkbtn" id="cloudLoginBtn" type="button">登录并同步</button>
         <button class="bkbtn ghost" id="cloudRegBtn" type="button">注册新账号</button>
+      </div>
+      <div class="cloud-sublink-row">
+        <button type="button" class="cloud-sublink" id="cloudForgotBtn">忘记密码？注销并迁移本机数据到新账号 ›</button>
       </div>
     </div>
 
@@ -650,6 +661,11 @@
       <div class="bk-btns sync-btns">
         <button class="bkbtn" id="cloudPushBtn" type="button">立即备份</button>
         <button class="bkbtn ghost" id="cloudRefreshBtn" type="button">刷新云端列表</button>
+      </div>
+      <div class="cloud-sec-pills" aria-label="账号安全操作">
+        <button type="button" class="csec-pill" id="cloud2faMgrBtn"><span>二级验证</span><em id="cloud2faBadge">未开启</em></button>
+        <button type="button" class="csec-pill" id="cloudChgPwdBtn"><span>修改密码</span></button>
+        <button type="button" class="csec-pill" id="cloudMigrateBtn"><span>迁移 / 注销</span></button>
       </div>
       <div class="snap-wrap">
         <div class="snap-head"><span>云端备份列表（最多保留 3 份）</span></div>
@@ -884,6 +900,100 @@
   </div>
 </div>
 
+
+<div class="wipe-modal" id="cloudSecModal" aria-hidden="true">
+  <div class="wipe-card sec-card" role="dialog" aria-modal="true" aria-labelledby="secModalTitle">
+    <div class="modal-head">
+      <span class="modal-ico" aria-hidden="true">锁</span>
+      <div><b id="secModalTitle">账号安全</b><span class="modal-sub" id="secModalSub">保护你的云端加密账本</span></div>
+    </div>
+
+    <!-- 面板 1：二级验证（TOTP 验证器 + 通行密钥） -->
+    <div class="sec-pane" id="secPane2fa" hidden>
+      <div class="sec-block">
+        <div class="sec-block-h">
+          <div><b>验证器应用（TOTP）</b><span>支持 Google Authenticator、Authy、1Password 等</span></div>
+          <em class="sec-badge" id="totpStateBadge">未开启</em>
+        </div>
+        <div id="totpOffArea">
+          <button type="button" class="bkbtn ghost sec-fullbtn" id="totpStartBtn">开启验证器动态码</button>
+        </div>
+        <div id="totpSetupArea" hidden>
+          <div class="sec-keybox">
+            <code id="totpSecretTxt">—</code>
+            <button type="button" class="sec-mini-btn" id="totpCopyBtn">复制密钥</button>
+            <a class="sec-mini-btn" id="totpOpenAppLink" href="#">打开验证器</a>
+          </div>
+          <div class="sec-inline-row">
+            <input id="totpVerifyCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="填入验证器 6 位码">
+            <button type="button" class="bkbtn" id="totpConfirmBtn">确认开启</button>
+          </div>
+        </div>
+        <div id="totpOnArea" hidden>
+          <button type="button" class="bkbtn ghost sec-fullbtn" id="totpDisableBtn">关闭验证器</button>
+        </div>
+      </div>
+
+      <div class="sec-block">
+        <div class="sec-block-h">
+          <div><b>通行密钥（Passkey）</b><span>使用 Face ID、触控 ID 或设备锁一键验证</span></div>
+          <em class="sec-badge" id="pkStateBadge">0 个</em>
+        </div>
+        <ul class="sec-pk-list" id="pkList"></ul>
+        <button type="button" class="bkbtn ghost sec-fullbtn" id="pkAddBtn">添加本机通行密钥</button>
+        <p class="sec-hint" id="pkHint" hidden></p>
+      </div>
+    </div>
+
+    <!-- 面板 2：用原密码修改密码 -->
+    <div class="sec-pane" id="secPanePwd" hidden>
+      <p class="sec-desc">修改密码后，本机将自动用新密码重新加密并更新云端备份，账本数据不会丢失。</p>
+      <div class="sec-field">
+        <label for="chgOldPwd">原密码</label>
+        <input id="chgOldPwd" type="password" autocomplete="current-password" placeholder="输入当前密码">
+      </div>
+      <div class="sec-field">
+        <label for="chgNewPwd">新密码</label>
+        <input id="chgNewPwd" type="password" autocomplete="new-password" placeholder="至少 6 位新密码">
+      </div>
+      <div class="sec-field">
+        <label for="chgNewPwd2">确认新密码</label>
+        <input id="chgNewPwd2" type="password" autocomplete="new-password" placeholder="再次输入新密码">
+      </div>
+      <button type="button" class="bkbtn sec-fullbtn" id="chgPwdSubmitBtn">确认修改密码</button>
+    </div>
+
+    <!-- 面板 3：忘记密码 · 注销原账号并迁移到新账号 -->
+    <div class="sec-pane" id="secPaneMigrate" hidden>
+      <p class="sec-desc">零知识加密无法找回原密码，但本机账本完好无损。注册新账号后，本机全部账目将立即加密迁入新账号。</p>
+      <div class="sec-field">
+        <label for="migNewUser">新账号名</label>
+        <input id="migNewUser" type="text" autocomplete="username" spellcheck="false" placeholder="3–32 位字母、数字或邮箱">
+      </div>
+      <div class="sec-field">
+        <label for="migNewPass">新密码</label>
+        <input id="migNewPass" type="password" autocomplete="new-password" placeholder="至少 6 位，请妥善牢记">
+      </div>
+      <label class="sec-check" id="migDelLoggedRow" hidden>
+        <input type="checkbox" id="migDelLoggedChk" checked>
+        <span id="migDelLoggedTxt">迁入成功后同时注销原账号并清空其云端备份</span>
+      </label>
+      <div class="sec-optbox" id="migDelAnonBox" hidden>
+        <span class="sec-opt-title">可选：同时注销原账号（需已开启验证器）</span>
+        <div class="sec-inline-row">
+          <input id="migOldUser" type="text" spellcheck="false" placeholder="原账号名（选填）">
+          <input id="migOldTotp" type="text" inputmode="numeric" maxlength="6" placeholder="6位动态码">
+        </div>
+      </div>
+      <button type="button" class="bkbtn sec-fullbtn" id="migSubmitBtn">注册新账号并迁移本机数据</button>
+    </div>
+
+    <div class="wipe-actions">
+      <button class="wipe-cancel" id="secModalClose" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
 <div class="ios-tip" id="iosInstallTip" hidden role="dialog" aria-label="添加到桌面引导">
   <div class="ios-tip-card">
     <div class="ios-tip-h">
@@ -944,7 +1054,6 @@
       <li>账本数据默认仅保存在你的当前设备中，不涉及任何真实银行或支付扣款。</li>
       <li>云端自动备份采用端到端加密，密码仅在本地使用，请务必自行牢记。</li>
       <li>AI 对话与识图仅在你主动填入 DeepSeek 密钥时启用。</li>
-      <li>如你未满 18 周岁，请在监护人同意和指导下使用。</li>
     </ul>
     <label class="consent-check">
       <input id="consentCk" type="checkbox">
@@ -990,14 +1099,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.2.3/lib/catalog.js"></script>
-<script defer src="assets/v5.2.3/lib/parse.js"></script>
-<script defer src="assets/v5.2.3/lib/calc.js"></script>
-<script defer src="assets/v5.2.3/lib/theme.js"></script>
-<script defer src="assets/v5.2.3/lib/features.js"></script>
-<script defer src="assets/v5.2.3/lib/shared.js"></script>
-<script defer src="assets/v5.2.3/lib/backup.js"></script>
-<script defer src="assets/v5.2.3/app.js"></script>
+<script defer src="assets/v5.3.0/lib/catalog.js"></script>
+<script defer src="assets/v5.3.0/lib/parse.js"></script>
+<script defer src="assets/v5.3.0/lib/calc.js"></script>
+<script defer src="assets/v5.3.0/lib/theme.js"></script>
+<script defer src="assets/v5.3.0/lib/features.js"></script>
+<script defer src="assets/v5.3.0/lib/shared.js"></script>
+<script defer src="assets/v5.3.0/lib/backup.js"></script>
+<script defer src="assets/v5.3.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

@@ -2447,6 +2447,7 @@ function bindAI(){
     }
   }
   window.__openAISettings=function(tabName,secId){
+    openSheet(false);
     openSettings(true,tabName||'general');
     if(secId&&window.__openCfgCapsule) window.__openCfgCapsule(secId);
   };
@@ -2982,8 +2983,9 @@ function bindAI(){
   }
   if($('aiGuideGoCfg')){
     $('aiGuideGoCfg').addEventListener('click',function(){
-      if(window.__openAISettings) window.__openAISettings('ai');
-      setTimeout(function(){ var k=$('aiKey'); if(k) k.focus(); },160);
+      openSheet(false);
+      if(window.__openAISettings) window.__openAISettings('ai','aiMainSec');
+      setTimeout(function(){ var k=$('aiKey'); if(k) k.focus(); },220);
     });
   }
   paintAIStatus();
@@ -3115,7 +3117,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.2.3/lib/sync.js';
+      s.src='assets/v5.3.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3373,28 +3375,58 @@ function bindAI(){
       try{ localStorage.setItem(SYNC_URL_KEY,(this.value||'/api/sync').trim()||'/api/sync'); }catch(e){}
     });
   }
-  async function handleAuth(mode){
+  var _pending2fa=null;
+  var _cloudSecurity={totp:false,passkeys:[]};
+  function paint2faBadge(){
+    var on=!!(_cloudSecurity&&(_cloudSecurity.totp||(_cloudSecurity.passkeys&&_cloudSecurity.passkeys.length)));
+    var btn=$('cloud2faMgrBtn'), badge=$('cloud2faBadge');
+    if(btn) btn.classList.toggle('on',on);
+    if(badge) badge.textContent=on?'已开':'未开启';
+  }
+  function hide2faLoginBox(){
+    _pending2fa=null;
+    if($('cloud2faLoginBox')) $('cloud2faLoginBox').hidden=true;
+    if($('cloud2faCode')) $('cloud2faCode').value='';
+  }
+  async function handleAuth(mode,extra2fa){
     var u=($('cloudUser')&&$('cloudUser').value||'').trim();
     var p=($('cloudPass')&&$('cloudPass').value||'').trim();
+    if(extra2fa&&_pending2fa){ u=_pending2fa.u; p=_pending2fa.p; }
     var loginBtn=$('cloudLoginBtn'), regBtn=$('cloudRegBtn');
-    var btn=mode==='register'?regBtn:loginBtn;
+    var btn=mode==='register'?regBtn:(extra2fa?$('cloud2faSubmitBtn'):loginBtn);
     var otherBtn=mode==='register'?loginBtn:regBtn;
     if(!u||!p){
       setSyncStatus('先填好账号（3–32 位）和密码（至少 6 位）再点哦。','err');
       toast('请输入账号和密码','warn');
       return;
     }
-    setBtnBusy(btn,true,mode==='register'?'注册中…':'登录中…');
+    setBtnBusy(btn,true,mode==='register'?'注册中…':'验证中…');
     if(otherBtn) otherBtn.disabled=true;
     setSyncStatus(mode==='register'?'正在创建账号并准备加密空间…':'正在登录，稍等一下…','info');
     try{
       var lib=await ensureSyncLib();
       var r=mode==='register'
         ? await lib.register(getSyncUrl(),u,p)
-        : await lib.login(getSyncUrl(),u,p);
+        : await lib.login(getSyncUrl(),u,p,extra2fa);
+      if(r&&r.require2fa){
+        _pending2fa={u:u,p:p,methods:r.methods||[],challenge:r.challenge||'',allowCredentials:r.allowCredentials||[]};
+        var box=$('cloud2faLoginBox');
+        if(box) box.hidden=false;
+        var hasTotp=_pending2fa.methods.indexOf('totp')>=0;
+        var hasPk=_pending2fa.methods.indexOf('passkey')>=0&&lib.passkeySupported();
+        if($('cloud2faTotpRow')) $('cloud2faTotpRow').hidden=!hasTotp;
+        if($('cloud2faPasskeyBtn')) $('cloud2faPasskeyBtn').hidden=!hasPk;
+        setSyncStatus('请完成二级验证后继续登录。','info');
+        if(hasTotp&&$('cloud2faCode')) $('cloud2faCode').focus();
+        return;
+      }
+      hide2faLoginBox();
       _cloudSnaps=r.snapshots||[];
+      if(r.security) _cloudSecurity=r.security;
+      else _cloudSecurity={totp:false,passkeys:[]};
       if($('cloudPass')) $('cloudPass').value='';
       paintCloudUI();
+      paint2faBadge();
       updateInboxTip();
       var okMsg=mode==='register'
         ? '欢迎加入，以后每次记账都会自动帮你存一份到云端'
@@ -3415,8 +3447,264 @@ function bindAI(){
       if(otherBtn) otherBtn.disabled=false;
     }
   }
-  if($('cloudLoginBtn')) $('cloudLoginBtn').addEventListener('click',function(){ handleAuth('login'); });
-  if($('cloudRegBtn')) $('cloudRegBtn').addEventListener('click',function(){ handleAuth('register'); });
+  if($('cloudLoginBtn')) $('cloudLoginBtn').addEventListener('click',function(){ hide2faLoginBox(); handleAuth('login'); });
+  if($('cloudRegBtn')) $('cloudRegBtn').addEventListener('click',function(){ hide2faLoginBox(); handleAuth('register'); });
+  if($('cloud2faSubmitBtn')) $('cloud2faSubmitBtn').addEventListener('click',function(){
+    var code=String(($('cloud2faCode')&&$('cloud2faCode').value)||'').trim();
+    if(!/^\d{6}$/.test(code)){ toast('请输入 6 位数字动态码','warn'); return; }
+    handleAuth('login',{totpCode:code});
+  });
+  if($('cloud2faPasskeyBtn')) $('cloud2faPasskeyBtn').addEventListener('click',async function(){
+    if(!_pending2fa||!_pending2fa.challenge){ toast('请先点一次「登录并同步」获取验证挑战','warn'); return; }
+    var btn=$('cloud2faPasskeyBtn');
+    setBtnBusy(btn,true,'等待通行密钥…');
+    try{
+      var lib=await ensureSyncLib();
+      var assertion=await lib.passkeyVerify(_pending2fa.challenge,_pending2fa.allowCredentials);
+      await handleAuth('login',{passkeyAssertion:assertion});
+    }catch(err){
+      toast(String(err&&err.message||err),'err');
+    }finally{
+      setBtnBusy(btn,false);
+    }
+  });
+
+  /* v5.3.0 精简账号安全弹窗：二级验证（TOTP / 通行密钥）、改密、忘记密码注销迁移 */
+  (function initCloudSecurityModal(){
+    var m=$('cloudSecModal');
+    var _pendingSecret='';
+    function closeSec(){
+      if(!m) return;
+      m.classList.remove('on');
+      m.setAttribute('aria-hidden','true');
+      if(document.body) document.body.classList.remove('modal-open');
+    }
+    function paint2faModal(sec){
+      _cloudSecurity=sec||{totp:false,passkeys:[]};
+      paint2faBadge();
+      var on=!!_cloudSecurity.totp;
+      if($('totpStateBadge')){ $('totpStateBadge').textContent=on?'已开启':'未开启'; $('totpStateBadge').classList.toggle('on',on); }
+      if($('totpOffArea')) $('totpOffArea').hidden=on;
+      if($('totpSetupArea')) $('totpSetupArea').hidden=true;
+      if($('totpOnArea')) $('totpOnArea').hidden=!on;
+      var pks=Array.isArray(_cloudSecurity.passkeys)?_cloudSecurity.passkeys:[];
+      if($('pkStateBadge')){ $('pkStateBadge').textContent=pks.length+' 个'; $('pkStateBadge').classList.toggle('on',pks.length>0); }
+      var list=$('pkList');
+      if(list){
+        list.innerHTML=pks.map(function(pk){
+          return '<li class="sec-pk-item"><div><b>'+esc(pk.label||'通行密钥')+'</b><span>'+esc((pk.createdAt||'').slice(0,10))+'</span></div>'
+            +'<button type="button" class="bbz-rec-del" data-pk-del="'+esc(pk.id)+'">移除</button></li>';
+        }).join('');
+      }
+      var pkBtn=$('pkAddBtn'), pkHint=$('pkHint');
+      var okPk=(typeof window!=='undefined'&&!!window.PublicKeyCredential&&location.protocol==='https:');
+      if(pkBtn) pkBtn.disabled=!okPk;
+      if(pkHint){
+        pkHint.hidden=okPk;
+        if(!okPk) pkHint.textContent='当前为本地或非 HTTPS 环境，通行密钥需在部署后的 HTTPS 站点使用；验证器应用可正常开启。';
+      }
+    }
+    async function openSec(pane){
+      if(!m) return;
+      ['secPane2fa','secPanePwd','secPaneMigrate'].forEach(function(id){ if($(id)) $(id).hidden=(id!==pane); });
+      var titleMap={secPane2fa:['二级验证','登录后增加验证器或通行密钥保护'],secPanePwd:['修改密码','验证原密码并自动重加密云端备份'],secPaneMigrate:['注销并迁移到新账号','保留本机完整账本并迁入新账号']};
+      var meta=titleMap[pane]||['账号安全',''];
+      if($('secModalTitle')) $('secModalTitle').textContent=meta[0];
+      if($('secModalSub')) $('secModalSub').textContent=meta[1];
+      if(pane==='secPaneMigrate'){
+        var sess=getCloudSession();
+        if($('migDelLoggedRow')) $('migDelLoggedRow').hidden=!sess;
+        if($('migDelAnonBox')) $('migDelAnonBox').hidden=!!sess;
+        if(sess&&$('migDelLoggedTxt')) $('migDelLoggedTxt').textContent='迁入成功后同时注销原账号「'+sess.user+'」并清空其云端备份';
+        if($('migNewUser')) $('migNewUser').value='';
+        if($('migNewPass')) $('migNewPass').value='';
+        if($('migOldUser')) $('migOldUser').value='';
+        if($('migOldTotp')) $('migOldTotp').value='';
+      }
+      if(pane==='secPanePwd'){
+        if($('chgOldPwd')) $('chgOldPwd').value='';
+        if($('chgNewPwd')) $('chgNewPwd').value='';
+        if($('chgNewPwd2')) $('chgNewPwd2').value='';
+      }
+      if(document.body) document.body.classList.add('modal-open');
+      m.classList.add('on');
+      m.setAttribute('aria-hidden','false');
+      if(pane==='secPane2fa'){
+        paint2faModal(_cloudSecurity);
+        try{
+          var lib=await ensureSyncLib();
+          var st=await lib.securityStatus(getSyncUrl(),getCloudSession());
+          paint2faModal(st);
+        }catch(e){}
+      }
+    }
+    window.__openCloudSecModal=openSec;
+    if($('secModalClose')) $('secModalClose').addEventListener('click',closeSec);
+    if(m) m.addEventListener('click',function(e){ if(e.target===m) closeSec(); });
+    if($('cloud2faMgrBtn')) $('cloud2faMgrBtn').addEventListener('click',function(){ openSec('secPane2fa'); });
+    if($('cloudChgPwdBtn')) $('cloudChgPwdBtn').addEventListener('click',function(){ openSec('secPanePwd'); });
+    if($('cloudMigrateBtn')) $('cloudMigrateBtn').addEventListener('click',function(){ openSec('secPaneMigrate'); });
+    if($('cloudForgotBtn')) $('cloudForgotBtn').addEventListener('click',function(){ openSec('secPaneMigrate'); });
+
+    /* TOTP 验证器绑定与关闭 */
+    if($('totpStartBtn')) $('totpStartBtn').addEventListener('click',async function(){
+      var btn=$('totpStartBtn');
+      setBtnBusy(btn,true,'生成密钥…');
+      try{
+        var lib=await ensureSyncLib();
+        var r=await lib.totpSetup(getSyncUrl(),getCloudSession());
+        _pendingSecret=r.secret||'';
+        if($('totpSecretTxt')) $('totpSecretTxt').textContent=_pendingSecret;
+        if($('totpOpenAppLink')) $('totpOpenAppLink').setAttribute('href',r.otpauth||'#');
+        if($('totpOffArea')) $('totpOffArea').hidden=true;
+        if($('totpSetupArea')) $('totpSetupArea').hidden=false;
+        if($('totpVerifyCode')){ $('totpVerifyCode').value=''; $('totpVerifyCode').focus(); }
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+    if($('totpCopyBtn')) $('totpCopyBtn').addEventListener('click',async function(){
+      if(!_pendingSecret) return;
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText) await navigator.clipboard.writeText(_pendingSecret); toast('已复制验证器密钥，打开 Google Authenticator 或 Authy 粘贴添加','ok'); }
+      catch(e){ toast('密钥：'+_pendingSecret,'info'); }
+    });
+    if($('totpConfirmBtn')) $('totpConfirmBtn').addEventListener('click',async function(){
+      var code=String(($('totpVerifyCode')&&$('totpVerifyCode').value)||'').trim();
+      if(!/^\d{6}$/.test(code)){ toast('请输入验证器里的 6 位动态码','warn'); return; }
+      var btn=$('totpConfirmBtn');
+      setBtnBusy(btn,true,'验证中…');
+      try{
+        var lib=await ensureSyncLib();
+        var sec=await lib.totpEnable(getSyncUrl(),getCloudSession(),code);
+        paint2faModal(sec);
+        toast('已开启验证器二级验证','ok');
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+    if($('totpDisableBtn')) $('totpDisableBtn').addEventListener('click',async function(){
+      var btn=$('totpDisableBtn');
+      setBtnBusy(btn,true,'关闭中…');
+      try{
+        var lib=await ensureSyncLib();
+        var sec=await lib.totpDisable(getSyncUrl(),getCloudSession());
+        paint2faModal(sec);
+        toast('已关闭验证器二级验证','info');
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+
+    /* 通行密钥绑定与移除 */
+    if($('pkAddBtn')) $('pkAddBtn').addEventListener('click',async function(){
+      var btn=$('pkAddBtn');
+      setBtnBusy(btn,true,'等待验证…');
+      try{
+        var lib=await ensureSyncLib();
+        var sec=await lib.passkeyRegister(getSyncUrl(),getCloudSession());
+        paint2faModal(sec);
+        toast('已绑定本机通行密钥','ok');
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+    if($('pkList')) $('pkList').addEventListener('click',async function(e){
+      var b=e.target.closest('[data-pk-del]'); if(!b) return;
+      var cid=b.getAttribute('data-pk-del');
+      b.disabled=true;
+      try{
+        var lib=await ensureSyncLib();
+        var sec=await lib.passkeyRemove(getSyncUrl(),getCloudSession(),cid);
+        paint2faModal(sec);
+        toast('已移除该通行密钥','info');
+      }catch(err){
+        b.disabled=false;
+        toast(String(err&&err.message||err),'err');
+      }
+    });
+
+    /* 用原密码修改密码（自动重加密云端备份） */
+    if($('chgPwdSubmitBtn')) $('chgPwdSubmitBtn').addEventListener('click',async function(){
+      var oldP=String(($('chgOldPwd')&&$('chgOldPwd').value)||'').trim();
+      var newP=String(($('chgNewPwd')&&$('chgNewPwd').value)||'').trim();
+      var newP2=String(($('chgNewPwd2')&&$('chgNewPwd2').value)||'').trim();
+      if(!oldP||newP.length<6){ toast('请填写原密码，且新密码至少 6 位','warn'); return; }
+      if(newP!==newP2){ toast('两次输入的新密码不一致','warn'); return; }
+      if(oldP===newP){ toast('新密码与原密码相同','warn'); return; }
+      var btn=$('chgPwdSubmitBtn');
+      setBtnBusy(btn,true,'重加密更新中…');
+      try{
+        var lib=await ensureSyncLib();
+        var res=await lib.changePassword(getSyncUrl(),getCloudSession(),oldP,newP);
+        setCloudSession(res.session);
+        paintCloudUI();
+        closeSec();
+        toast('密码已更新，并已重新加密 '+res.updatedSnaps+' 份云端备份','ok');
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+
+    /* 忘记密码：注册新账号迁移本机全量数据，并可选注销原账号 */
+    if($('migSubmitBtn')) $('migSubmitBtn').addEventListener('click',async function(){
+      var newUser=String(($('migNewUser')&&$('migNewUser').value)||'').trim();
+      var newPass=String(($('migNewPass')&&$('migNewPass').value)||'').trim();
+      if(newUser.length<3||newPass.length<6){ toast('新账号至少 3 位，新密码至少 6 位','warn'); return; }
+      var oldSess=getCloudSession();
+      var wantDelLogged=!!(oldSess&&$('migDelLoggedChk')&&$('migDelLoggedChk').checked);
+      var oldUserIn=String(($('migOldUser')&&$('migOldUser').value)||'').trim();
+      var oldTotpIn=String(($('migOldTotp')&&$('migOldTotp').value)||'').trim();
+      var btn=$('migSubmitBtn');
+      setBtnBusy(btn,true,'迁移中…');
+      try{
+        var lib=await ensureSyncLib();
+        var url=getSyncUrl();
+        /* 1. 先注册新账号并立即将本机全量账本加密上传，确保零丢数 */
+        var reg=await lib.register(url,newUser,newPass);
+        var newSess=reg.session;
+        var backupPayload=buildJsonBackup();
+        var pushed=await lib.pushSnapshot(url,newSess,backupPayload,(state.items||[]).length,'manual');
+        _cloudSnaps=pushed.snapshots||[];
+        _cloudSecurity={totp:false,passkeys:[]};
+        /* 2. 再按需注销原账号 */
+        var oldDeleted=false;
+        if(wantDelLogged&&oldSess&&oldSess.user!==newSess.user){
+          try{
+            await lib.deleteAccount(url,{user:oldSess.user,authHash:oldSess.authHash});
+            oldDeleted=true;
+          }catch(e){}
+        }else if(!oldSess&&oldUserIn&&/^\d{6}$/.test(oldTotpIn)&&oldUserIn.toLowerCase()!==newSess.user){
+          try{
+            await lib.deleteAccount(url,{user:oldUserIn,totpCode:oldTotpIn});
+            oldDeleted=true;
+          }catch(e){}
+        }
+        paintCloudUI();
+        paint2faBadge();
+        updateInboxTip();
+        closeSec();
+        var doneMsg=oldDeleted
+          ? ('已迁移全部本机数据至「'+newSess.user+'」，并注销原账号')
+          : ('已注册「'+newSess.user+'」并加密迁入全部本机账本');
+        setSyncStatus(doneMsg,'ok');
+        toast(doneMsg,'ok');
+      }catch(err){
+        toast(String(err&&err.message||err),'err');
+      }finally{
+        setBtnBusy(btn,false);
+      }
+    });
+  })();
   if($('cloudLogoutBtn')) $('cloudLogoutBtn').addEventListener('click',function(){
     clearTimeout(_autoSyncTimer);
     setCloudSession(null);
@@ -3589,7 +3877,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.2.3'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.3.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -3941,60 +4229,28 @@ function bindAI(){
 
   /* ==================== v5.0 RC1: 《用户协议》与《隐私政策》 ==================== */
   (function initLegal(){
-    var LEGAL_META='<p class="legal-meta">版本：v5.2.3 · 更新日期：2026 年 12 月 6 日 · 生效日期：2026 年 12 月 6 日</p>';
-    var TERMS_HTML=LEGAL_META
-      +'<h4>一、协议范围与接受</h4>'
-      +'<p>本协议是你与「私房账本」开发者之间关于使用本应用及相关服务的约定。首次勾选同意，或在本协议更新后继续使用，即表示你已阅读并同意本协议。如你不同意，请停止使用并清除本机数据。</p>'
-      +'<p>如你未满 18 周岁，应在监护人同意和指导下使用；未满 14 周岁的，应由监护人代为阅读并同意本协议及《隐私政策》。</p>'
-      +'<h4>二、服务定位与性质</h4>'
-      +'<p>本应用是一款本地优先的个人收支记录与复盘工具，不是银行、支付机构、理财平台、信贷机构或税务、法律、投资顾问。应用不接入真实银行、微信支付或支付宝资金通道，不提供支付结算、资金托管、理财、信贷或报销服务。应用内的「分分捐」「笔笔攒」等功能均为本机模拟记账，不会产生真实扣款。</p>'
-      +'<p>应用展示的余额、预算、统计和 AI 建议仅供个人记录与参考，不构成任何财务、投资、税务或法律建议。涉及真实资金、报税、债务或法律事项，请咨询具备相应资质的专业人士。</p>'
-      +'<h4>三、账号、密码与数据保管</h4>'
-      +'<p>1. 账本数据默认保存在当前设备的浏览器本地存储中。清除浏览器缓存、卸载应用、更换设备或系统清理数据前，请你自行使用本地 JSON/CSV 导出或云端备份留存副本。</p>'
-      +'<p>2. 启用云端自动备份后，密码只在你的设备端用于派生身份校验值和加密密钥；服务端保存的是校验值和密文，不保存明文密码、明文账本或 DeepSeek API 密钥。一旦遗忘密码，开发者无法代为找回或解密云端密文。</p>'
-      +'<p>3. 共享账本依赖房间标识和口令。你应自行保管口令，不要把口令发给不可信的人；共享房间内的成员可以看到你主动同步到该房间的账目。因你主动共享、口令泄露或设备被他人使用造成的后果，由你自行承担。</p>'
-      +'<h4>四、AI 识图与账房助手</h4>'
-      +'<p>只有在你主动填写自有 DeepSeek API 密钥并触发对话、月报或截图识图时，应用才会把当次必要的文字摘要或图片发送至 DeepSeek 官方接口。AI 输出可能因图片质量、模型能力或接口变化出现金额、日期、分类、商户等偏差，请在保存前逐笔核对，你对最终入账内容负责。</p>'
-      +'<p>第三方接口的费用、限额、可用性、数据留存和隐私规则由该第三方决定，开发者不作保证。因第三方接口故障、停服、计费变化或输出错误造成的损失，开发者不承担直接或间接赔偿责任，但会尽合理努力提供替代或降级方案。</p>'
-      +'<h4>五、使用规范</h4>'
-      +'<p>你不得利用本应用从事违法违规活动，不得攻击、扫描、爬取、批量注册、恶意高频请求云同步接口，不得上传恶意代码，不得未经他人同意记录、公开或共享他人的财务信息、身份信息或隐私。发现安全漏洞时，请通过 GitHub Issues 私下联系开发者，不要公开利用或传播。</p>'
-      +'<h4>六、开源许可与源码</h4>'
-      +'<p>本应用以 GNU General Public License v3.0（GPL-3.0）开源发布，源码地址为 <a href="https://github.com/yuntunovo/lengshao-ledger" target="_blank" rel="noopener">github.com/yuntunovo/lengshao-ledger</a>。你可以在 GPL-3.0 条款下使用、研究、修改和分发源码；分发修改版本时，应遵守 GPL-3.0 的源码提供、许可保留和版权声明要求。应用名称、图标和作者标识不属于开源许可授权范围，未经许可不得用于冒充官方版本。</p>'
-      +'<h4>七、服务变更、中断与责任边界</h4>'
-      +'<p>开发者可能因升级、维护、安全或合规原因变更、暂停或终止部分功能，并尽合理努力在应用内提示。因不可抗力、网络中断、设备故障、浏览器清理、Cloudflare 等基础设施故障、第三方接口异常或你误操作造成的数据丢失或服务中断，开发者不承担间接损失、利润损失或数据替代成本。</p>'
-      +'<p>上述限制不排除依法不能排除的责任，也不影响你作为消费者依法享有的权利。请务必自行保留重要账目的本地导出副本。</p>'
-      +'<h4>八、协议更新、适用法律与联系</h4>'
-      +'<p>本协议更新后会在应用内公布；涉及重大权利义务变化的，会重新提示你阅读并确认。更新后继续使用视为接受更新内容。本协议适用中华人民共和国法律（不含冲突规范）。因本协议产生的争议，双方应先友好协商；协商不成的，任何一方可依法向有管辖权的人民法院提起诉讼。</p>'
-      +'<p>反馈、投诉或安全问题，请通过 <a href="https://github.com/yuntunovo/lengshao-ledger/issues" target="_blank" rel="noopener">GitHub Issues</a> 联系；请勿在公开 Issue 中填写密码、API 密钥或真实账目。</p>';
+    var TERMS_HTML='<p class="legal-meta">更新日期：2026 年 12 月 2 日 · 生效日期：2026 年 12 月 2 日</p>'
+      +'<h4>一、服务定位与性质</h4>'
+      +'<p>本应用（「私房账本」）是一款面向个人日常收支记录与财务复盘的轻量化工具软件。本应用仅用于数据记录与统计展示，不接入任何真实银行、微信支付或支付宝资金通道，不提供支付结算、资金托管、理财投资、税务筹划或信贷服务。应用内的「分分捐」「笔笔攒」等功能均为本机模拟记账，不会触发任何真实扣款。</p>'
+      +'<h4>二、账号、密码与数据保管责任</h4>'
+      +'<p>1. 您的账本数据默认仅保存在当前设备的本地存储中。清除浏览器缓存、卸载系统 WebView 数据或更换设备前，请及时使用云端自动备份或本地 JSON/备份码导出功能自行留存副本。</p>'
+      +'<p>2. 若您启用「云端自动备份」，密码仅在您的设备端用于派生加密密钥，服务端不保存您的明文密码。一旦遗忘密码，任何人均无法代为找回或解密云端密文，请务必自行妥善保管。</p>'
+      +'<h4>三、AI 识图与账房助手使用规范</h4>'
+      +'<p>当您主动配置第三方大模型（DeepSeek）API 密钥并使用对话查账、月报撰写或截图识图功能时，相关识别与回复由第三方模型生成，可能存在金额、日期或分类偏差。请在入账确认前自行核对，您对最终确认保存的账目承担核验责任。本应用不对第三方接口的可用性、计费规则或回答准确性承担保证责任。</p>'
+      +'<h4>四、合理使用与免责声明</h4>'
+      +'<p>您不得利用本应用及云同步接口从事违法违规、恶意高频请求、注入攻击或超出个人正常记账用途的滥用行为。在法律允许的最大范围内，因不可抗力、网络中断、设备故障、系统升级或第三方服务异常导致的数据遗失或服务中断，开发者不承担间接损失赔偿责任。</p>';
 
-    var PRIVACY_HTML=LEGAL_META
-      +'<h4>一、适用范围与本地优先</h4>'
-      +'<p>本政策说明「私房账本」如何处理你的信息。账本内容默认只保存在当前设备的浏览器本地存储（localStorage）中，不会自动上传。只有在你主动开启云端备份、共享账本、AI 功能或快捷指令收件箱时，应用才会按本政策处理相应数据。</p>'
-      +'<h4>二、我们处理哪些数据</h4>'
-      +'<p>1. <b>本地账本数据</b>：账目、金额、分类、账户、标签、预算、心愿、储蓄罐、设置、AI 人设和自定义分类等。它们保存在本机；你主动配置的 DeepSeek API 密钥也只保存在本机。</p>'
-      +'<p>2. <b>云端备份数据</b>：你设置的账号名、身份校验哈希、加密后的账本信封、快照编号和创建时间。服务端不保存明文密码、明文账本或 API 密钥。</p>'
-      +'<p>3. <b>共享账本数据</b>：房间标识、昵称、成员同步状态，以及你主动同步到共享房间的加密账目。加入同一房间的其他成员可以查看该房间内共享的内容；未同步到房间的个人账目不会被共享。</p>'
-      +'<p>4. <b>快捷指令收件箱</b>：你通过 iPhone 快捷指令提交的待入账文字、金额和时间，以及用于鉴权的收件箱令牌。应用在下次打开并拉取后清空云端队列。</p>'
-      +'<p>5. <b>AI 功能数据</b>：只有你主动配置密钥并使用对话、月报或识图时，应用才会把当次必要的摘要、问题或截图发送给 DeepSeek。DeepSeek 如何留存和处理请求，适用其自身隐私政策。</p>'
-      +'<p>6. <b>基础访问日志</b>：Cloudflare 作为托管和内容分发服务商，可能为安全防护、故障排查和内容分发处理 IP 地址、浏览器类型、请求时间和访问路径等基础日志。本应用不接入广告 SDK，不出售你的个人信息。</p>'
-      +'<h4>三、处理目的与依据</h4>'
-      +'<p>我们仅为提供记账、备份恢复、共享合账、AI 辅助和安全防护处理上述数据。处理的依据包括：为履行你主动发起的服务所必需、你的同意，以及为保障服务安全和履行法定义务所必需。你可以随时拒绝或撤回同意，但相应功能将无法使用。</p>'
-      +'<h4>四、存储位置、期限与删除</h4>'
-      +'<p>本地数据保存在你的设备中，直到你在应用内清除本机数据或清理浏览器存储；云端备份每个账号最多保留最新 3 份加密快照，新备份写入时会自动删除更旧的快照；收件箱数据在你下次拉取后清空；共享账本数据在你退出房间或删除相关记录后不再由本应用主动展示。</p>'
-      +'<p>当前版本尚未提供云端账号一键注销。你可以在「设置 → 数据」退出云端账号、导出副本或清除本机数据；如需删除云端快照、索引和收件箱令牌，请通过 GitHub Issues 留言说明账号（不要公开密码），开发者核验归属后在合理期限内处理。Cloudflare 等基础设施服务商可能按其自身规则保留一段时间的访问日志和备份。</p>'
-      +'<h4>五、加密与安全</h4>'
-      +'<p>云端备份在浏览器端先用 SHA-256 派生身份校验哈希和本地加密密钥，再以 PBKDF2-SHA256（100,000 次迭代）派生 AES-256 密钥，并使用 AES-256-GCM 加密账本内容。服务端只保存校验哈希和密文信封，无法直接读取明文账本。</p>'
-      +'<p>传输过程使用 HTTPS。尽管如此，任何系统都无法保证绝对安全：设备被他人控制、浏览器被植入恶意脚本、密码过于简单或你主动泄露口令，都可能导致数据暴露。请使用强度足够的独立密码，并妥善保管设备和备份。</p>'
-      +'<h4>六、第三方服务与跨境处理</h4>'
-      +'<p>本应用使用 Cloudflare Pages 托管前端、Cloudflare KV 保存加密快照和收件箱队列，使用 DeepSeek API 提供可选的 AI 能力，源码和问题反馈托管在 GitHub，快捷指令由你自行在 iPhone 上配置。上述服务可能在中国境外处理数据；你启用相关功能即表示理解并同意该等必要的跨境处理。各第三方的处理规则以其隐私政策为准。</p>'
-      +'<h4>七、共享、披露与不出售</h4>'
-      +'<p>我们不会出售你的个人信息。除以下情形外，不会向第三方披露账本内容：你主动使用共享账本功能；你主动调用第三方 AI 接口；为运行托管、存储和安全服务而必须由基础设施服务商处理；法律法规、司法机关或监管机关依法要求。共享账本的内容由房间成员自行查看和使用，请只邀请你信任的人。</p>'
-      +'<h4>八、你的权利</h4>'
-      +'<p>你可以在应用内查看和导出账本、修改或删除记录、清除本机数据、退出云端账号、重置快捷指令密钥，并通过 GitHub Issues 申请删除云端数据或提出隐私问题。撤回同意不影响撤回前基于同意已进行的处理。若你认为权益受到侵害，可向有管辖权的监管机关投诉或依法提起诉讼。</p>'
-      +'<h4>九、未成年人保护</h4>'
-      +'<p>本应用主要面向具备完全民事行为能力的用户。未满 18 周岁的用户应在监护人同意和指导下使用；未满 14 周岁的，应由监护人代为阅读并同意本政策。请勿未经允许记录、上传或共享他人的财务信息和隐私。</p>'
-      +'<h4>十、政策更新与联系</h4>'
-      +'<p>本政策更新后会在应用内公布；涉及处理目的、数据类别或共享方式的重大变化，会重新提示你阅读并确认。更新后继续使用视为接受更新内容。隐私问题、删除请求或安全反馈，请通过 <a href="https://github.com/yuntunovo/lengshao-ledger/issues" target="_blank" rel="noopener">GitHub Issues</a> 联系；请勿在公开 Issue 中填写密码、API 密钥或真实账目。</p>';
+    var PRIVACY_HTML='<p class="legal-meta">更新日期：2026 年 12 月 2 日 · 生效日期：2026 年 12 月 2 日</p>'
+      +'<h4>一、本地优先原则</h4>'
+      +'<p>我们高度尊重您的财务隐私。在您未主动开启云端自动备份且未配置第三方 AI 密钥的情况下，您的所有账目、预算、标签、心愿罐与好物记录均 100% 存储在您设备的本地浏览器存储（localStorage）中，不会向任何服务器上传。</p>'
+      +'<h4>二、云端自动备份与零知识端到端加密</h4>'
+      +'<p>1. 当您主动注册并登录云端自动备份账号时，浏览器端会先通过 SHA-256 分别派生「身份校验哈希」与「本地加密密钥」，再使用 PBKDF2-SHA256（100,000 次迭代）与 AES-256-GCM 算法对账本内容完成加密，仅将密文信封上传至 Cloudflare KV 存储。</p>'
+      +'<p>2. 服务端无法读取您的明文账本，也不存储您的 DeepSeek API 密钥。每个账号最多保留最新 3 份加密快照，超出部分会在新备份写入时自动从云端物理删除。</p>'
+      +'<h4>三、第三方服务与快捷指令收件箱</h4>'
+      +'<p>1. <b>DeepSeek API</b>：仅在您主动填写自有 API 密钥并发起对话或截图识图时，应用会将当次必要摘要或截图直接发送至 DeepSeek 官方接口；您的 API 密钥仅存于本机。</p>'
+      +'<p>2. <b>iPhone 快捷指令云端收件箱</b>：当您主动配置背点识图或快捷文字记账时，提交的待入账条目会暂存于云端收件箱队列，并在您下次打开账本自动收入本地后立即从云端清空。</p>'
+      +'<h4>四、您的数据控制权</h4>'
+      +'<p>您可随时在「设置 → 数据」中导出完整 JSON/CSV 副本、退出云端账号或点击「清除本机数据」彻底清空当前设备上的全部记录；亦可随时在「快捷记账」中重置专属密钥以立即吊销旧密钥权限。</p>';
 
     function openLegal(kind){
       var m=$('legalModal'), t=$('legalTitle'), b=$('legalBody');
@@ -4223,12 +4479,11 @@ function bindAI(){
 
   /* ==================== v5.0 RC2: 首次进入协议与隐私勾选门禁 ==================== */
   (function initConsentGate(){
-    var CONSENT_KEY='pink-ledger-legal-accepted-v2';
-    var CONSENT_VERSION='2026-12-06';
+    var CONSENT_KEY='pink-ledger-legal-accepted-v1';
     var m=$('consentModal'), ck=$('consentCk'), go=$('consentGoBtn');
     if(!m||!ck||!go) return;
     var accepted=false;
-    try{ accepted=localStorage.getItem(CONSENT_KEY)===CONSENT_VERSION; }catch(e){}
+    try{ accepted=localStorage.getItem(CONSENT_KEY)==='1'; }catch(e){}
     if(!accepted){
       if(document.body) document.body.classList.add('modal-open');
       m.classList.add('on'); m.setAttribute('aria-hidden','false');
@@ -4236,7 +4491,7 @@ function bindAI(){
     ck.addEventListener('change',function(){ go.disabled=!this.checked; });
     go.addEventListener('click',function(){
       if(!ck.checked) return;
-      try{ localStorage.setItem(CONSENT_KEY,CONSENT_VERSION); }catch(e){}
+      try{ localStorage.setItem(CONSENT_KEY,'1'); }catch(e){}
       m.classList.remove('on'); m.setAttribute('aria-hidden','true');
       if(document.body) document.body.classList.remove('modal-open');
       buzz(10);
@@ -5329,9 +5584,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.2.3';
-  var VER_LABEL='5.2.3';
-  var VERLOG=[{"v":"5.2.3","t":"多设备适配：桌面布局与全站字号联动","d":"2026-12-06","pts":["【桌面端布局】宽屏主视图从 1120px 扩展到 1320/1480px，三栏重新分配宽度；设置页在 1200px 以上改为双栏，不再是一条窄长列表。","【横屏适配】横屏手机和小平板不再强制两栏，避免内容被压扁。","【字号全站联动】全站 364 处字号声明统一走字号倍率，极小/精巧/标准/偏大四档会同步影响账本、设置、弹窗、协议、共享账本和按钮文字，不再只改少数标题。","【字号提示】设置页会显示当前字号档位，切换后立即反馈。"]},{"v":"5.2.2","t":"主题切换去残留，协议隐私补齐","d":"2026-12-06","pts":["【主题去残留】分类标签、月份胶囊、收支页签、标签、开关轨道、聊天系统提示等装饰性粉色改为跟随当前主题色，切换青蓝、茶金、松绿、暮紫、墨灰后不再残留旧颜色。","【协议隐私完善】重写《用户协议》与《隐私政策》，补足数据类别、存储期限、云端删除、第三方与跨境处理、未成年人保护、开源许可、责任边界与联系方式。","【同意版本升级】协议同意记录升级到 v2，更新后首次进入会重新提示阅读确认，不代替用户勾选。"]},{"v": "5.2.1", "t": "界面回归温润液态玻璃、修复账房飞出与版本记录", "d": "2026-12-05", "pts": ["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。", "【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。", "【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]}, {"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]}, {"v": "5.0.1", "t": "账房对话稳定性与模型选项清晰化", "d": "2026-12-03", "pts": ["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。", "【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。", "【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]}, {"v": "5.0.0", "t": "液态玻璃新生 · 全新架构与智能进化", "d": "2026-12-02", "pts": ["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。", "【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。", "【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。", "【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。", "【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。", "【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。", "【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。", "【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]}, {"v": "4.1.2", "t": "问题修复与识图分类优化", "d": "2026-12-01", "pts": ["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。", "【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。", "【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]}, {"v": "4.1.0", "t": "心愿攒钱罐、轻标签与手账长图", "d": "2026-12-01", "pts": ["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。", "【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。", "【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。", "【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。", "【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]}, {"v": "4.0.5", "t": "浮动胶囊设置与预测图修复", "d": "2026-12-01", "pts": ["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。", "【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
+  var VER='5.3.0';
+  var VER_LABEL='5.3.0';
+  var VERLOG=[{"v": "5.3.0", "t": "账号二级验证、密码修改迁移与账房跳转修复", "d": "2026-12-06", "pts": ["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。", "【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。", "【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。", "【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]},{"v": "5.2.1", "t": "界面回归温润液态玻璃、修复账房飞出与版本记录", "d": "2026-12-05", "pts": ["【界面与设置恢复精致】移除冗余覆盖样式层，回归温润纸墨×液态玻璃视觉、精致按钮层级、3+1 悬浮底栏与紧凑原生设置页，同时完整保留 v5.1/v5.2 的双人合账、余额解析与备份修复。", "【账房抽屉修复】修复账房打开顶满屏幕与开关飞出跳动的问题，预留顶部状态栏安全距离，弹出收起更跟手。", "【版本记录修复】修复 changelog.json 字段不兼容导致「更新记录」点不开的问题，现在可随时展开查看全部历史版本。"]},{"v":"5.2.0","t":"界面重构：iOS 质感、设备适配与弹窗修复","d":"2026-12-06","pts":["【界面重构】设置页改为 iOS 式分组列表，触控目标统一加大，小屏不再拥挤难按。","【设备适配】输入框字号统一防止 iPhone 自动放大，结算区与底部导航在中等宽度手机不再挤压错位。","【底部导航】改为四个等宽触控入口，设置、账房与主视图切换状态一致，支持系统「减少动态效果」。","【弹窗修复】多个弹窗叠加时滚动锁定不再提前失效，关闭动画更顺滑。","【动效收敛】减弱过度的背景模糊与循环动画，数字与操作更清晰，性能更稳。","【备份恢复】JSON 与云端恢复保留自定义账户、合账来源与笔笔攒手动记录，不再被旧备份格式降级。","【导出安全】CSV 对备注等文本中和表格公式前缀，用 Excel 打开更安全。"]},{"v":"5.1.1","t":"共享合账补上分类、筛选与入私账","d":"2026-12-06","pts":["【共享分类】合账记账可以选餐饮、交通、住宿、购物、日用、娱乐、其他，列表每条显示分类标签，导出的 CSV 也带上分类列。","【共享筛选】合账列表支持全部、本月、我付的、对方付的，并能和分类叠加筛选。","【入私账】属于我的那笔分摊可以一键记进私房账本，自动换算金额、映射分类、打上合账标签，并带双保险防重复。","【版本号修复】关于页版本号此前停留在 5.0.1，现已与发布版本一致。","【结算方向确认】锁定「我付钱结算＝我还给对方」的归零逻辑，补上两个方向的回归测试。"]}, {"v":"5.1.0","t":"双人合账更完整，余额短语不再误记支出","d":"2026-12-05","pts":["【余额短语】「银行卡里有 500 元」「微信零钱有 200」「支付宝余额 100」现在识别为余额校准，不再记成支出。","【信用还款分类】修复「还信用卡」「信用卡还款」被钱袋别名拆成「其他」的问题，「信用卡年费」仍归手续费。","【双人付款人】共享账本支持选择我付款或对方付款，并按双方真实身份记录，不再把对方付款记到我头上。","【分摊与修改】支持 AA、我全额、对方全额、按比例分摊；每条共同花销都能修改或删除。","【结算与导出】新增部分结算、一键结清、结算记录和 CSV 导出，谁欠谁一眼看清。","【防覆盖同步】共享数据改为逐条合并，并加入版本冲突检测；两台设备同时记账不会整包覆盖。","【开源协议】项目改为 GPL-3.0，部署教程与隐私文件清理同步更新。"]}, {"v": "5.0.1", "t": "账房对话稳定性与模型选项清晰化", "d": "2026-12-03", "pts": ["【修复发不出第二轮】为账房对话加上全链路状态解锁保护，彻底解决发完一轮后发送键与快捷问句点不动的问题。", "【修复工具多跑两步】支持「微信余额改成 XX」直接一步校准余额，并增加防重复调用与末轮自动收口，不再循环多跑。", "【模型选项更直观】将易混淆的两个「深度」拆分为「轻快模型 / 旗舰模型」与「慢思考模式」，定位一目了然。"]}, {"v": "5.0.0", "t": "液态玻璃新生 · 全新架构与智能进化", "d": "2026-12-02", "pts": ["【液态玻璃新界面】全新温润纸墨×透光折射卡片、底部悬浮 3+1 导航（记账 / 洞察 / 设置 + 账房），设置全面改为原生页面，按钮与文字层级更清晰。", "【六大低饱和特色主题】柔和莫兰迪纸墨配色，为茶金信笺、青蓝点阵、松绿竹纹、墨灰画册赋予专属纸纹与排版气质。", "【左滑跟手改账 & 在用好物】流水条目支持跟手左滑编辑删除与完整改账，大件消费可一键计入「在用好物」算日均成本。", "【时光胶囊 & 订阅雷达】月初封存寄语月末账房回信；自动识别周期扣款与涨价订阅，支持一键加入周期提醒。", "【账房多人格 & 语音记账】四档性格加自定义人设，修复多步操作重复弹卡；新增网页内语音随口记账。", "【双人加密共享账本】支持创建/加入端到端加密合账空间，顶栏一键切换私账与合账，实时算清谁多垫了多少。", "【协议隐私与 JSON 备份】首次使用需阅读同意《用户协议》与《隐私政策》，本地备份主推 JSON 完整文件。", "【账房修复】修复切换账房性格、保存自定义人设时的空引用错误，设置现在会真正保存到本机。"]}, {"v": "4.1.2", "t": "问题修复与识图分类优化", "d": "2026-12-01", "pts": ["【笔笔攒修复】修复账目改到其他账户后支付宝笔笔攒仍被误扣的问题。", "【手账长图修复】修复手账长图弹窗错位与点击无响应，保存预览更顺手。", "【识图智能分类】识图自动按商户和品名归入对应分类，大幅减少误落「其他」的情况。"]}, {"v": "4.1.0", "t": "心愿攒钱罐、轻标签与手账长图", "d": "2026-12-01", "pts": ["【心愿攒钱罐】设个小心愿，冷静期忍住省下的钱会自动攒进进度条。", "【轻标签汇总】记账顺手带上 #标签，一键查看旅行或专项花销。", "【发薪日账期】支持自定义每月发薪日，预算和预测按你的薪资周期算。", "【本地手账长图】月报卡片一键生成本月或年度纸墨手账图，留念更安心。", "【体验打磨】默认改用标准字号，主页快捷入口按需显示，全站动效更跟手。"]}, {"v": "4.0.5", "t": "浮动胶囊设置与预测图修复", "d": "2026-12-01", "pts": ["【浮动胶囊设置】设置页改用轻巧的浮动展开胶囊，全站换上更圆润柔和的字体。", "【预测图修复】修复月初月末现金流预测日期文字重叠问题。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -5374,7 +5629,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.2.3/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.3.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');
@@ -5426,8 +5681,6 @@ if(themeMq){
           b.classList.toggle('on',b.getAttribute('data-fs')===v);
         });
       }
-      var note=$('fsizeNote');
-      if(note) note.textContent='当前：'+labels[v];
       if(notify) toast('字号已设为「'+labels[v]+'」','ok');
     }
     var row=$('fsizeRow');

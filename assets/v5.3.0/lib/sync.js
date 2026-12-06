@@ -118,12 +118,153 @@ var LedgerSync=(function(){
     saveSession(sess);
     return {session:sess,snapshots:res.snapshots||[]};
   }
-  async function login(endpoint,user,password){
+  function b64uEnc(buf){
+    var bytes=buf instanceof Uint8Array?buf:new Uint8Array(buf);
+    var bin=''; for(var i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function b64uDec(str){
+    var s=String(str||'').replace(/-/g,'+').replace(/_/g,'/');
+    while(s.length%4) s+='=';
+    var bin=atob(s), out=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+    return out;
+  }
+  async function login(endpoint,user,password,extra2fa){
     var c=await deriveCreds(user,password);
-    var res=await postApi(endpoint,{action:'login',user:c.user,authHash:c.authHash});
+    var payload={action:'login',user:c.user,authHash:c.authHash};
+    if(extra2fa&&extra2fa.totpCode) payload.totpCode=String(extra2fa.totpCode).trim();
+    if(extra2fa&&extra2fa.passkeyAssertion) payload.passkeyAssertion=extra2fa.passkeyAssertion;
+    var res=await postApi(endpoint,payload);
+    if(res&&res.require2fa){
+      return {
+        require2fa:true,
+        methods:res.methods||[],
+        challenge:res.challenge||'',
+        allowCredentials:res.allowCredentials||[],
+        message:res.message||'请完成二级验证。'
+      };
+    }
     var sess={user:c.user,authHash:c.authHash,encSecret:c.encSecret,auto:true,lastSync:''};
     saveSession(sess);
-    return {session:sess,snapshots:res.snapshots||[]};
+    return {session:sess,snapshots:res.snapshots||[],security:res.security||null};
+  }
+  async function securityStatus(endpoint,sess){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    var res=await postApi(endpoint,{action:'security_status',user:sess.user,authHash:sess.authHash});
+    return res.security||{totp:false,passkeys:[]};
+  }
+  async function totpSetup(endpoint,sess){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    return await postApi(endpoint,{action:'totp_setup',user:sess.user,authHash:sess.authHash});
+  }
+  async function totpEnable(endpoint,sess,code){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    var res=await postApi(endpoint,{action:'totp_enable',user:sess.user,authHash:sess.authHash,code:String(code||'').trim()});
+    return res.security||{totp:true,passkeys:[]};
+  }
+  async function totpDisable(endpoint,sess){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    var res=await postApi(endpoint,{action:'totp_disable',user:sess.user,authHash:sess.authHash});
+    return res.security||{totp:false,passkeys:[]};
+  }
+  function passkeySupported(){
+    return typeof window!=='undefined' && !!window.PublicKeyCredential && !!navigator.credentials && location.protocol==='https:';
+  }
+  async function passkeyRegister(endpoint,sess,label){
+    if(!passkeySupported()) throw new Error('当前环境不支持通行密钥（需 HTTPS 及支持 WebAuthn 的浏览器）。');
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    var ch=await postApi(endpoint,{action:'passkey_challenge',user:sess.user,authHash:sess.authHash});
+    var userBytes=new TextEncoder().encode(sess.user);
+    var cred=await navigator.credentials.create({
+      publicKey:{
+        challenge:b64uDec(ch.challenge),
+        rp:{name:'私房账本',id:location.hostname},
+        user:{id:userBytes,name:sess.user,displayName:sess.user},
+        pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+        authenticatorSelection:{userVerification:'preferred',residentKey:'preferred'},
+        timeout:60000
+      }
+    });
+    if(!cred||!cred.response||typeof cred.response.getPublicKey!=='function'){
+      throw new Error('浏览器未返回通行密钥公钥，请升级浏览器或改用验证器应用。');
+    }
+    var pubKeyBuf=cred.response.getPublicKey();
+    var alg=(typeof cred.response.getPublicKeyAlgorithm==='function')?cred.response.getPublicKeyAlgorithm():-7;
+    var res=await postApi(endpoint,{
+      action:'passkey_register',user:sess.user,authHash:sess.authHash,
+      credId:cred.id||b64uEnc(cred.rawId),
+      pubKey:b64uEnc(pubKeyBuf),
+      alg:alg,
+      label:label||(/iPhone|iPad|Mac/i.test(navigator.userAgent)?'本机 Apple 通行密钥':'本机通行密钥')
+    });
+    return res.security||{totp:false,passkeys:[]};
+  }
+  async function passkeyVerify(challenge,allowCredentials){
+    if(!passkeySupported()) throw new Error('当前环境不支持通行密钥。');
+    var allow=(allowCredentials||[]).map(function(id){ return {type:'public-key',id:b64uDec(id)}; });
+    var assertion=await navigator.credentials.get({
+      publicKey:{
+        challenge:b64uDec(challenge),
+        rpId:location.hostname,
+        allowCredentials:allow.length?allow:undefined,
+        userVerification:'preferred',
+        timeout:60000
+      }
+    });
+    if(!assertion||!assertion.response) throw new Error('通行密钥验证已取消。');
+    return {
+      id:assertion.id||b64uEnc(assertion.rawId),
+      clientDataJSON:b64uEnc(assertion.response.clientDataJSON),
+      authenticatorData:b64uEnc(assertion.response.authenticatorData),
+      signature:b64uEnc(assertion.response.signature)
+    };
+  }
+  async function passkeyRemove(endpoint,sess,credId){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    var res=await postApi(endpoint,{action:'passkey_remove',user:sess.user,authHash:sess.authHash,credId:credId});
+    return res.security||{totp:false,passkeys:[]};
+  }
+  async function changePassword(endpoint,sess,oldPassword,newPassword){
+    sess=sess||loadSession();
+    if(!sess) throw new Error('请先登录云同步账号。');
+    if(String(newPassword||'').length<6) throw new Error('新密码至少需要 6 位。');
+    var oldC=await deriveCreds(sess.user,oldPassword);
+    if(oldC.authHash!==sess.authHash) throw new Error('原密码不正确，请重新输入。');
+    var newC=await deriveCreds(sess.user,newPassword);
+    var snaps=await listSnapshots(endpoint,sess);
+    var reEncrypted=[];
+    for(var i=0;i<snaps.length;i++){
+      try{
+        var pulled=await pullSnapshot(endpoint,sess,snaps[i].id);
+        var env=await encryptText(pulled.text,newC.encSecret);
+        reEncrypted.push({id:snaps[i].id,envelope:env});
+      }catch(e){}
+    }
+    var res=await postApi(endpoint,{
+      action:'change_password',
+      user:sess.user,
+      authHash:oldC.authHash,
+      newAuthHash:newC.authHash,
+      reEncrypted:reEncrypted
+    });
+    var nextSess={user:sess.user,authHash:newC.authHash,encSecret:newC.encSecret,auto:sess.auto!==false,lastSync:sess.lastSync||''};
+    saveSession(nextSess);
+    return {session:nextSess,updatedSnaps:res.updatedSnaps||0};
+  }
+  async function deleteAccount(endpoint,opts){
+    opts=opts||{};
+    var payload={action:'delete_account',user:String(opts.user||'').trim().toLowerCase()};
+    if(opts.authHash) payload.authHash=opts.authHash;
+    if(opts.totpCode) payload.totpCode=String(opts.totpCode).trim();
+    if(opts.passkeyAssertion) payload.passkeyAssertion=opts.passkeyAssertion;
+    return await postApi(endpoint,payload);
   }
   async function listSnapshots(endpoint,sess){
     sess=sess||loadSession();
@@ -198,7 +339,17 @@ var LedgerSync=(function(){
     getInboxToken:getInboxToken,
     pullInbox:pullInbox,
     sharedPull:sharedPull,
-    sharedPush:sharedPush
+    sharedPush:sharedPush,
+    securityStatus:securityStatus,
+    totpSetup:totpSetup,
+    totpEnable:totpEnable,
+    totpDisable:totpDisable,
+    passkeySupported:passkeySupported,
+    passkeyRegister:passkeyRegister,
+    passkeyVerify:passkeyVerify,
+    passkeyRemove:passkeyRemove,
+    changePassword:changePassword,
+    deleteAccount:deleteAccount
   };
 })();
 if(typeof module!=='undefined'&&module.exports){module.exports=LedgerSync;}

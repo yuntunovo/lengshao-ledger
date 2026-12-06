@@ -1,4 +1,4 @@
-# 私房账本 · Lengshao Ledger v5.2.3
+# 私房账本 · Lengshao Ledger v5.3.0
 
 本地优先的个人 / 双人记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
 
@@ -10,7 +10,6 @@
 - **防覆盖同步**：共享记录逐条合并，带版本冲突检测，不再整包覆盖对方数据。
 - **零知识云备份**：账号密码只在浏览器端派生密钥，服务端只保存密文。
 - **PWA**：可添加到 iPhone / Android 桌面，支持离线缓存。
-- **多设备适配**：手机单栏、平板按需切换、桌面宽屏三栏与设置双栏；四档字号会统一缩放账本、设置、弹窗与说明文字。
 
 > 当前协议：**GPL-3.0-only**。详见 [LICENSE](./LICENSE) 与 [NOTICE](./NOTICE)。
 
@@ -33,7 +32,7 @@
 ### 2.1 准备
 
 1. 注册 / 登录 [Cloudflare](https://dash.cloudflare.com/)。
-2. 准备本仓库的发布包 `cloudflare-pages-v5.2.3-sync.zip`，或把源码目录打成 zip。
+2. 准备本仓库的发布包 `cloudflare-pages-v5.3.0-sync.zip`，或把源码目录打成 zip。
 3. 确认 zip 的**根目录**直接包含 `index.html`、`_worker.js`、`_routes.json`、`assets/`，不要多套一层文件夹。
 
 ### 2.2 创建 Pages 项目
@@ -85,7 +84,7 @@ https://<项目名>.pages.dev/
 ```bash
 git init
 git add .
-git commit -m "feat: 私房账本 v5.2.3"
+git commit -m "feat: 私房账本 v5.3.0"
 git branch -M main
 git remote add origin https://github.com/<你的用户名>/lengshao-ledger.git
 git push -u origin main
@@ -289,7 +288,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 1. 强制刷新：`Ctrl/Cmd + Shift + R`。
 2. 关闭所有账本标签页，再打开。
 3. 开发者工具 → Application → Service Workers → Unregister。
-4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.2.3`，并且 `assets/v5.2.3/` 文件已上传。
+4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.3.0`，并且 `assets/v5.3.0/` 文件已上传。
 
 ### 7.5 共享账本显示“等待对方加入”
 
@@ -318,7 +317,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 ├── _headers                   # 缓存与安全响应头
 ├── sw.js                      # Service Worker
 ├── manifest.webmanifest       # PWA 清单
-├── assets/v5.2.3/
+├── assets/v5.3.0/
 │   ├── app.js                 # 主程序与共享账本 UI
 │   ├── style.css              # 基础业务样式
 │   ├── changelog.json         # 应用内更新记录
@@ -343,10 +342,10 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 
 ```bash
 # 语法检查
-node --check assets/v5.2.3/app.js
-node --check assets/v5.2.3/lib/parse.js
-node --check assets/v5.2.3/lib/shared.js
-node --check assets/v5.2.3/lib/backup.js
+node --check assets/v5.3.0/app.js
+node --check assets/v5.3.0/lib/parse.js
+node --check assets/v5.3.0/lib/shared.js
+node --check assets/v5.3.0/lib/backup.js
 
 # 全部回归（解析、共享、备份、界面结构）
 node --test tests/*.test.js
@@ -359,7 +358,7 @@ python3 -m http.server 8788
 
 ```bash
 node - <<'NODE'
-const S = require('./assets/v5.2.3/lib/shared.js');
+const S = require('./assets/v5.3.0/lib/shared.js');
 const data = {
   items: [{
     id: 'x', kind: 'exp', note: '火锅', amount: 100,

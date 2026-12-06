@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.2.3
+ * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.3.0
  * - POST /api/sync  : 账号注册/登录/快照列表/上传(最多保留3份自动删过期)/拉取/快捷指令密钥与收件箱拉取
  * - POST /api/inbox : iOS 快捷指令静默入账接口（文字记账 / 背点三下截图直连 DeepSeek 识图入队，零网页跳转）
  * - GET/PUT /api/sync : 保留旧版单口令 (X-Vault-Id) 兼容
@@ -242,6 +242,206 @@ async function handleInbox(request, env) {
   }, 200, request, wantJson);
 }
 
+
+/* ==================== v5.3.0 二级验证（TOTP + WebAuthn 通行密钥） ==================== */
+const B32_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function base32Encode(bytes) {
+  let bits = 0, val = 0, out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    val = (val << 8) | bytes[i];
+    bits += 8;
+    while (bits >= 5) {
+      out += B32_ALPHA[(val >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += B32_ALPHA[(val << (5 - bits)) & 31];
+  return out;
+}
+
+function base32Decode(str) {
+  const clean = String(str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0, val = 0;
+  const out = [];
+  for (let i = 0; i < clean.length; i++) {
+    const idx = B32_ALPHA.indexOf(clean[i]);
+    if (idx < 0) continue;
+    val = (val << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((val >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+function b64uEncode(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function b64uDecode(str) {
+  let s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function randomBase32(lenBytes = 20) {
+  const b = new Uint8Array(lenBytes);
+  crypto.getRandomValues(b);
+  return base32Encode(b);
+}
+
+function randomChallenge() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return b64uEncode(b);
+}
+
+async function computeTotpAt(secretBytes, counter) {
+  const buf = new ArrayBuffer(8);
+  const view = new DataView(buf);
+  view.setUint32(0, Math.floor(counter / 0x100000000), false);
+  view.setUint32(4, counter >>> 0, false);
+  const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf));
+  const off = sig[sig.length - 1] & 0x0f;
+  const bin = ((sig[off] & 0x7f) << 24) | ((sig[off + 1] & 0xff) << 16) | ((sig[off + 2] & 0xff) << 8) | (sig[off + 3] & 0xff);
+  return String(bin % 1000000).padStart(6, '0');
+}
+
+async function verifyTotpCode(secretBase32, code) {
+  const clean = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(clean) || !secretBase32) return false;
+  const secretBytes = base32Decode(secretBase32);
+  if (!secretBytes.length) return false;
+  const step = Math.floor(Date.now() / 30000);
+  for (let d = -1; d <= 1; d++) {
+    const expected = await computeTotpAt(secretBytes, step + d);
+    if (safeEqual(expected, clean)) return true;
+  }
+  return false;
+}
+
+function derToRawP256(der) {
+  if (!der || der.length < 8 || der[0] !== 0x30) return null;
+  let pos = 2;
+  if (der[1] & 0x80) pos += (der[1] & 0x7f);
+  if (der[pos] !== 0x02) return null;
+  const rLen = der[pos + 1];
+  const rBytes = der.slice(pos + 2, pos + 2 + rLen);
+  pos += 2 + rLen;
+  if (der[pos] !== 0x02) return null;
+  const sLen = der[pos + 1];
+  const sBytes = der.slice(pos + 2, pos + 2 + sLen);
+  const out = new Uint8Array(64);
+  const rTrim = rBytes.length > 32 ? rBytes.slice(rBytes.length - 32) : rBytes;
+  const sTrim = sBytes.length > 32 ? sBytes.slice(sBytes.length - 32) : sBytes;
+  out.set(rTrim, 32 - rTrim.length);
+  out.set(sTrim, 64 - sTrim.length);
+  return out;
+}
+
+async function verifyWebAuthnAssertion(passkeys, assertion, expectedChallenge) {
+  if (!assertion || !expectedChallenge || !Array.isArray(passkeys) || !passkeys.length) return false;
+  const pk = passkeys.find(p => p && p.id === assertion.id);
+  if (!pk || !pk.pubKey) return false;
+  try {
+    const cdBytes = b64uDecode(assertion.clientDataJSON);
+    const cd = JSON.parse(new TextDecoder().decode(cdBytes));
+    if (cd.type !== 'webauthn.get' || cd.challenge !== expectedChallenge) return false;
+    const authData = b64uDecode(assertion.authenticatorData);
+    if (authData.length < 37 || !(authData[32] & 0x01)) return false;
+    const cdHash = new Uint8Array(await crypto.subtle.digest('SHA-256', cdBytes));
+    const signedData = new Uint8Array(authData.length + cdHash.length);
+    signedData.set(authData, 0);
+    signedData.set(cdHash, authData.length);
+    const sigDer = b64uDecode(assertion.signature);
+    const spki = b64uDecode(pk.pubKey);
+    const alg = Number(pk.alg) || -7;
+    if (alg === -7) {
+      const rawSig = derToRawP256(sigDer);
+      if (!rawSig) return false;
+      const key = await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, rawSig, signedData);
+    }
+    if (alg === -257) {
+      const key = await crypto.subtle.importKey('spki', spki, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+      return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sigDer, signedData);
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function accountSecurityView(acc) {
+  return {
+    totp: !!(acc && acc.totp && acc.totp.enabled),
+    passkeys: ((acc && Array.isArray(acc.passkeys)) ? acc.passkeys : []).map(p => ({
+      id: p.id,
+      label: p.label || '通行密钥',
+      createdAt: p.createdAt || ''
+    }))
+  };
+}
+
+async function verifySecondFactor(env, user, acc, body) {
+  const hasTotp = !!(acc && acc.totp && acc.totp.enabled && acc.totp.secret);
+  const hasPasskey = !!(acc && Array.isArray(acc.passkeys) && acc.passkeys.length);
+  if (!hasTotp && !hasPasskey) return { required: false, ok: true };
+  if (hasTotp && body.totpCode) {
+    const ok = await verifyTotpCode(acc.totp.secret, body.totpCode);
+    return { required: true, ok, method: 'totp' };
+  }
+  if (hasPasskey && body.passkeyAssertion) {
+    const chalKey = 'chal:' + user;
+    const expected = await env.LEDGER_KV.get(chalKey);
+    const ok = await verifyWebAuthnAssertion(acc.passkeys, body.passkeyAssertion, expected);
+    if (ok) { try { await env.LEDGER_KV.delete(chalKey); } catch (e) {} }
+    return { required: true, ok, method: 'passkey' };
+  }
+  const methods = [];
+  if (hasTotp) methods.push('totp');
+  if (hasPasskey) methods.push('passkey');
+  let challenge = null;
+  if (hasPasskey) {
+    challenge = randomChallenge();
+    await env.LEDGER_KV.put('chal:' + user, challenge, { expirationTtl: 180 });
+  }
+  return {
+    required: true,
+    ok: false,
+    prompt: true,
+    methods,
+    challenge,
+    allowCredentials: hasPasskey ? acc.passkeys.map(p => p.id) : []
+  };
+}
+
+async function purgeUserAccount(env, user) {
+  const snaps = await getIndex(env.LEDGER_KV, user);
+  for (const s of snaps) {
+    if (s && s.id && SNAP_RE.test(s.id)) {
+      try { await env.LEDGER_KV.delete('snap:' + user + ':' + s.id); } catch (e) {}
+    }
+  }
+  const utokKey = 'utok:' + user;
+  try {
+    const tok = await env.LEDGER_KV.get(utokKey);
+    if (tok && TOKEN_RE.test(tok)) await env.LEDGER_KV.delete('tok:' + tok);
+  } catch (e) {}
+  for (const k of ['acc:' + user, 'idx:' + user, 'inbox:' + user, utokKey, 'chal:' + user]) {
+    try { await env.LEDGER_KV.delete(k); } catch (e) {}
+  }
+}
+
 async function handleAccountSync(request, env) {
   const rawText = await request.text();
   if (!rawText || rawText.length > MAX_BYTES) {
@@ -258,7 +458,8 @@ async function handleAccountSync(request, env) {
   if (!USER_RE.test(user)) {
     return jsonResp({ error: 'INVALID_USER', message: '账号需为 3–32 位字母、数字、点、下划线、短横线或 @。' }, 400, request);
   }
-  if (!HASH_RE.test(authHash)) {
+  const allowNoHash = (action === 'delete_account' && (body.totpCode || body.passkeyAssertion));
+  if (!allowNoHash && !HASH_RE.test(authHash)) {
     return jsonResp({ error: 'INVALID_AUTH', message: '凭证格式不正确。' }, 400, request);
   }
 
@@ -281,13 +482,126 @@ async function handleAccountSync(request, env) {
   try { acc = JSON.parse(existingRaw); } catch (e) {
     return jsonResp({ error: 'ACCOUNT_CORRUPT', message: '账号数据异常。' }, 500, request);
   }
+  if (action === 'delete_account') {
+    const hashOk = HASH_RE.test(authHash) && safeEqual(acc.authHash, authHash);
+    let twoFaOk = false;
+    if (!hashOk && (body.totpCode || body.passkeyAssertion)) {
+      const v2 = await verifySecondFactor(env, user, acc, body);
+      twoFaOk = v2.required && v2.ok;
+    }
+    if (!hashOk && !twoFaOk) {
+      return jsonResp({ error: 'WRONG_PASSWORD', message: '原账号验证未通过，无法注销。' }, 401, request);
+    }
+    await purgeUserAccount(env, user);
+    return jsonResp({ ok: true, deleted: true, user }, 200, request);
+  }
+
   if (!safeEqual(acc.authHash, authHash)) {
     return jsonResp({ error: 'WRONG_PASSWORD', message: '账号或密码不正确。' }, 401, request);
   }
 
-  if (action === 'login' || action === 'list') {
+  if (action === 'login') {
+    const v2 = await verifySecondFactor(env, user, acc, body);
+    if (v2.required && v2.prompt) {
+      return jsonResp({
+        ok: false,
+        require2fa: true,
+        methods: v2.methods,
+        challenge: v2.challenge,
+        allowCredentials: v2.allowCredentials,
+        message: '请完成二级验证以继续登录。'
+      }, 200, request);
+    }
+    if (v2.required && !v2.ok) {
+      return jsonResp({ error: 'INVALID_2FA', message: '二级验证未通过，请重试。' }, 401, request);
+    }
     const snapshots = await getIndex(env.LEDGER_KV, user);
-    return jsonResp({ ok: true, user, snapshots }, 200, request);
+    return jsonResp({ ok: true, user, snapshots, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'list') {
+    const snapshots = await getIndex(env.LEDGER_KV, user);
+    return jsonResp({ ok: true, user, snapshots, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'security_status') {
+    return jsonResp({ ok: true, user, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'totp_setup') {
+    const secret = randomBase32(20);
+    acc.totpPending = secret;
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    const label = encodeURIComponent('私房账本:' + user);
+    const otpauth = 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=' + encodeURIComponent('私房账本') + '&digits=6&period=30';
+    return jsonResp({ ok: true, secret, otpauth }, 200, request);
+  }
+
+  if (action === 'totp_enable') {
+    const pending = acc.totpPending;
+    if (!pending) return jsonResp({ error: 'NO_PENDING_TOTP', message: '请先生成验证器密钥。' }, 400, request);
+    const ok = await verifyTotpCode(pending, body.code);
+    if (!ok) return jsonResp({ error: 'INVALID_TOTP', message: '6 位动态码不正确，请检查手机时间后重试。' }, 401, request);
+    acc.totp = { enabled: true, secret: pending, verifiedAt: new Date().toISOString() };
+    delete acc.totpPending;
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    return jsonResp({ ok: true, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'totp_disable') {
+    delete acc.totp;
+    delete acc.totpPending;
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    return jsonResp({ ok: true, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'passkey_challenge') {
+    const challenge = randomChallenge();
+    await env.LEDGER_KV.put('chal:' + user, challenge, { expirationTtl: 180 });
+    return jsonResp({ ok: true, challenge, user }, 200, request);
+  }
+
+  if (action === 'passkey_register') {
+    const credId = String(body.credId || '').trim();
+    const pubKey = String(body.pubKey || '').trim();
+    const alg = Number(body.alg) || -7;
+    const label = String(body.label || '本机通行密钥').trim().slice(0, 24);
+    if (!credId || !pubKey) return jsonResp({ error: 'BAD_PASSKEY', message: '通行密钥参数不完整。' }, 400, request);
+    if (!Array.isArray(acc.passkeys)) acc.passkeys = [];
+    acc.passkeys = acc.passkeys.filter(p => p && p.id !== credId).slice(0, 4);
+    acc.passkeys.unshift({ id: credId, pubKey, alg, label, createdAt: new Date().toISOString() });
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    return jsonResp({ ok: true, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'passkey_remove') {
+    const credId = String(body.credId || '').trim();
+    acc.passkeys = (Array.isArray(acc.passkeys) ? acc.passkeys : []).filter(p => p && p.id !== credId);
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    return jsonResp({ ok: true, security: accountSecurityView(acc) }, 200, request);
+  }
+
+  if (action === 'change_password') {
+    const newAuthHash = String(body.newAuthHash || '').trim().toLowerCase();
+    if (!HASH_RE.test(newAuthHash)) {
+      return jsonResp({ error: 'INVALID_NEW_AUTH', message: '新密码凭证格式不正确。' }, 400, request);
+    }
+    const now = new Date().toISOString();
+    acc.authHash = newAuthHash;
+    acc.updatedAt = now;
+    await env.LEDGER_KV.put(accKey, JSON.stringify(acc));
+    let updatedSnaps = 0;
+    if (Array.isArray(body.reEncrypted)) {
+      for (const item of body.reEncrypted) {
+        if (!item || !SNAP_RE.test(String(item.id || ''))) continue;
+        const envObj = item.envelope;
+        if (!envObj || envObj.v !== 1 || typeof envObj.salt !== 'string' || typeof envObj.iv !== 'string' || typeof envObj.ct !== 'string') continue;
+        const stored = JSON.stringify({ v: 1, salt: envObj.salt, iv: envObj.iv, ct: envObj.ct, updatedAt: now });
+        await env.LEDGER_KV.put('snap:' + user + ':' + item.id, stored);
+        updatedSnaps++;
+      }
+    }
+    return jsonResp({ ok: true, user, updatedSnaps }, 200, request);
   }
 
   if (action === 'inbox_token') {
