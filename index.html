@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.10.2/style.css">
+<link rel="stylesheet" href="assets/v5.11.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -94,12 +94,12 @@
     <div class="bda"><button class="bdgo" id="billDueGo" type="button">补记</button><button class="bdlater" id="billDueLater" type="button">稍后</button></div>
   </div>
 
-  <!-- ===== 7B 双人/闺蜜端到端加密共享账本视图 ===== -->
+  <!-- ===== 7B 端到端加密共享账本视图（2–8 人） ===== -->
   <section class="shared-view card anim" id="sharedView" hidden>
     <div class="sh-head">
       <div>
         <h2 id="shRoomTitle">我们的合账</h2>
-        <p id="shRoomSub">端到端加密共享 · 逐条合并，不会互相覆盖</p>
+        <p id="shRoomSub">端到端加密共享 · 2–8 人 · 逐条合并，不会互相覆盖</p>
       </div>
       <div class="sh-head-acts">
         <button class="wbtn" id="shExportBtn" type="button">导出 CSV</button>
@@ -136,12 +136,13 @@
         <input id="shRatio" class="sh-ratio" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="我承担 %" hidden>
         <input id="shDate" type="date" aria-label="消费日期">
       </div>
+      <p class="sh-split-hint" id="shSplitHint" hidden></p>
       <div class="sh-form-actions">
         <button id="shAddBtn" type="button">记一笔</button>
         <button id="shCancelEdit" class="wbtn" type="button" hidden>取消修改</button>
       </div>
     </div>
-    <div class="sh-settle-row">
+    <div class="sh-settle-row" id="shSettleRow">
       <span class="sh-settle-label">结算</span>
       <input id="shSettleAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="金额 ¥">
       <select id="shSettleDir" aria-label="结算方向">
@@ -535,7 +536,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.10.2">v5.10.2</span>
+      <span class="vver" id="vVer" data-ver="v5.11.0">v5.11.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -543,7 +544,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.10.2</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.11.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -734,11 +735,11 @@
 
 
   <section class="csec" id="sharedSec" data-cgroup="account" hidden>
-    <div class="csec-h"><b>双人 / 闺蜜共享账本</b><i>端到端加密的独立合账空间，自动算清谁多垫了多少，与私房主账本互不影响</i></div>
+    <div class="csec-h"><b>共享账本（2–8 人）</b><i>端到端加密的独立合账空间，2 人合账或多人同行都行，自动算清谁该转给谁，与私房主账本互不影响</i></div>
     <div id="shSetupBox">
       <label for="shRoomIn">房间名 <span class="lab-note">如：东京之旅、我们的小窝</span></label>
       <input id="shRoomIn" type="text" maxlength="16" placeholder="输入房间名" autocomplete="off">
-      <label for="shPassIn" class="mt">共享口令 <span class="lab-note">至少 6 位，发给对方一起填即可加入</span></label>
+      <label for="shPassIn" class="mt">共享口令 <span class="lab-note">至少 6 位，发给同行的人一起填即可加入</span></label>
       <input id="shPassIn" type="password" maxlength="32" placeholder="输入共享口令" autocomplete="off">
       <label for="shNickIn" class="mt">我的昵称 <span class="lab-note">用于区分每笔是谁付的钱</span></label>
       <input id="shNickIn" type="text" maxlength="10" placeholder="如：冷少" autocomplete="off">
@@ -1175,14 +1176,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.10.2/lib/catalog.js"></script>
-<script defer src="assets/v5.10.2/lib/parse.js"></script>
-<script defer src="assets/v5.10.2/lib/calc.js"></script>
-<script defer src="assets/v5.10.2/lib/theme.js"></script>
-<script defer src="assets/v5.10.2/lib/features.js"></script>
-<script defer src="assets/v5.10.2/lib/shared.js"></script>
-<script defer src="assets/v5.10.2/lib/backup.js"></script>
-<script defer src="assets/v5.10.2/app.js"></script>
+<script defer src="assets/v5.11.0/lib/catalog.js"></script>
+<script defer src="assets/v5.11.0/lib/parse.js"></script>
+<script defer src="assets/v5.11.0/lib/calc.js"></script>
+<script defer src="assets/v5.11.0/lib/theme.js"></script>
+<script defer src="assets/v5.11.0/lib/features.js"></script>
+<script defer src="assets/v5.11.0/lib/shared.js"></script>
+<script defer src="assets/v5.11.0/lib/backup.js"></script>
+<script defer src="assets/v5.11.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

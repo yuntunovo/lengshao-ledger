@@ -1049,6 +1049,9 @@ h2.sec{font-size:calc(13.5px * var(--fs))!important;font-weight:700!important;co
 .sh-form-actions button{flex:1;min-height:42px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--rose-deep),var(--rose));color:#fff;font:inherit;font-size:calc(13.5px * var(--fs));font-weight:600;cursor:pointer}
 .sh-form-actions .wbtn{flex:0 0 auto;padding:0 14px;background:color-mix(in srgb,var(--sheet) 86%,var(--paper))!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:none!important}
 .sh-settle-row{display:grid;grid-template-columns:auto 1fr 1.2fr auto auto;gap:7px;align-items:center;margin:4px 0 12px;padding:10px 11px;border-radius:12px;background:color-mix(in srgb,var(--sage,#4f7b62) 6%,var(--sheet));border:1px dashed var(--line)}
+.sh-split-hint{margin:2px 0 10px;padding:0 2px;font-size:calc(12px * var(--fs));line-height:1.5;color:var(--muted);word-break:break-word}
+.sh-settle-row.multi{grid-template-columns:auto 1fr}
+.sh-settle-row.multi button{justify-self:end}
 .sh-settle-label{font-size:calc(12px * var(--fs));font-weight:600;color:var(--muted);white-space:nowrap}
 .sh-settle-row input,.sh-settle-row select{min-width:0;min-height:36px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);font:inherit;font-size:calc(12.5px * var(--fs));outline:none}
 .sh-settle-row button{min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line)!important;background:var(--sheet)!important;color:var(--ink)!important;font:inherit;font-size:calc(12px * var(--fs));font-weight:600;white-space:nowrap;box-shadow:none!important}
@@ -2212,7 +2215,7 @@ html[data-theme="dark"]{
 .hqmore[hidden]{display:none!important}
 .hqmore:active{transform:scale(.92)}
 
-/* ===== v5.10.2 iOS 键盘放大修复（可整块删除即回到旧行为） =====
+/* ===== v5.11.0 iOS 键盘放大修复（可整块删除即回到旧行为） =====
    原因：iOS Safari / WKWebView 在聚焦 font-size 小于 16px 的输入框时会自动把整页放大且不缩回。
    本仓多数输入框用 calc(16px * var(--fs))，字号档位「精巧 0.93」「极小 0.86」会落到 14.9 / 13.8px，
    设置页结算行、规则行等还有 12.5–15px 的固定值，于是「部分界面」一开键盘就放大。

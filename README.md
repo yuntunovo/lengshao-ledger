@@ -1,11 +1,12 @@
-# 私房账本 · Lengshao Ledger v5.10.2
+# 私房账本 · Lengshao Ledger v5.11.0
 
-本地优先的个人 / 双人记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
+本地优先的个人 / 多人合账（2–8 人）记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
 
 - **本地优先**：不需要服务器也能记账，断网可打开。
 - **一句话记账**：`奶茶 15 微信`、`工资到账 5000 银行卡`、`银行卡里有 500 元`。
 - **余额短语**：`银行卡里有/还有/还剩 500`、`微信零钱有 200`、`支付宝余额 100` 会记成余额校准，不再误记支出。
 - **AA 与人情**：支持一句话 AA、借出、借入、对方还款。
+- **多人共享账本**：2–8 人一个加密房间，各记各的、逐条合并，按份额自动算清谁该转给谁（2 人时就是原来的双人合账）。
 - **双人共享账本**：付款人选择、AA / 我全额 / 对方全额 / 比例分摊、修改、删除、部分结算、一键结清、CSV 导出。
 - **防覆盖同步**：共享记录逐条合并，带版本冲突检测，不再整包覆盖对方数据。
 - **零知识云备份**：账号密码只在浏览器端派生密钥，服务端只保存密文。
@@ -297,7 +298,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 1. 强制刷新：`Ctrl/Cmd + Shift + R`。
 2. 关闭所有账本标签页，再打开。
 3. 开发者工具 → Application → Service Workers → Unregister。
-4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.9.0`，并且 `assets/v5.10.2/` 文件已上传。
+4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.9.0`，并且 `assets/v5.11.0/` 文件已上传。
 
 ### 7.5 共享账本显示“等待对方加入”
 
@@ -326,7 +327,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 ├── _headers                   # 缓存与安全响应头
 ├── sw.js                      # Service Worker
 ├── manifest.webmanifest       # PWA 清单
-├── assets/v5.10.2/
+├── assets/v5.11.0/
 │   ├── app.js                 # 主程序与共享账本 UI
 │   ├── style.css              # 基础业务样式
 │   ├── changelog.json         # 应用内更新记录
@@ -351,10 +352,10 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 
 ```bash
 # 语法检查
-node --check assets/v5.10.2/app.js
-node --check assets/v5.10.2/lib/parse.js
-node --check assets/v5.10.2/lib/shared.js
-node --check assets/v5.10.2/lib/backup.js
+node --check assets/v5.11.0/app.js
+node --check assets/v5.11.0/lib/parse.js
+node --check assets/v5.11.0/lib/shared.js
+node --check assets/v5.11.0/lib/backup.js
 
 # 全部回归（解析、共享、备份、界面结构）
 node --test tests/*.test.js
@@ -367,7 +368,7 @@ python3 -m http.server 8788
 
 ```bash
 node - <<'NODE'
-const S = require('./assets/v5.10.2/lib/shared.js');
+const S = require('./assets/v5.11.0/lib/shared.js');
 const data = {
   items: [{
     id: 'x', kind: 'exp', note: '火锅', amount: 100,
