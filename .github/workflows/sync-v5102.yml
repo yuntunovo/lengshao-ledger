@@ -1,0 +1,35 @@
+name: sync-v5102
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v5102.yml'
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 拉素材
+        run: |
+          curl -fsSL 'https://aka.doubaocdn.com/s/E6pnxfvtb2' -o pkg.zip
+          curl -fsSL 'https://aka.doubaocdn.com/s/Ht0Vu2lF2D' -o verify-release.py
+          curl -fsSL 'https://aka.doubaocdn.com/s/yVAuMFlfLc' -o retrospective.md
+          unzip -oq pkg.zip -d pkg
+      - name: 覆盖仓库
+        run: |
+          rm -rf assets/v5.10.*
+          cp -a pkg/. ./
+          rm -rf pkg pkg.zip
+          mkdir -p tools docs
+          cp verify-release.py tools/verify-release.py
+          cp retrospective.md 'docs/经验复盘与改法约定.md'
+          rm -f verify-release.py retrospective.md
+          ls assets && wc -c tools/verify-release.py 'docs/经验复盘与改法约定.md' README.md
+      - name: 提交
+        run: |
+          git config user.name 'lengshao-sync'
+          git config user.email 'sync@lengshao.local'
+          git add -A
+          if git diff --cached --quiet; then echo '无变化'; else git commit -m 'release: v5.10.2（iOS 键盘放大修复）'; git push; fi
