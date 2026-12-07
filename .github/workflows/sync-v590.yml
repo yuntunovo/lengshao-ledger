@@ -1,0 +1,20 @@
+name: sync-v590
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace assets with v5.9.0 package
+        run: |
+          rm -rf assets/v5.8.0 assets/v5.9.0
+          curl -L --fail -o /tmp/pkg.zip https://aka.doubaocdn.com/s/WIooCUq89J
+          unzip -o /tmp/pkg.zip -d .
+          ls -la assets
+          git config user.name "lengshao-sync"
+          git config user.email "sync@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: 私房账本 v5.9.0 - 教程聚光顺滑 / 弹窗贴合视口 / 版本号纠正" || true
+          git push
