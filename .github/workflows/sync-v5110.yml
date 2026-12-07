@@ -1,0 +1,29 @@
+name: sync-v5110
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v5110.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and unpack
+        run: |
+          curl -fsSL 'https://aka.doubaocdn.com/s/BpvQ8fsd0l' -o /tmp/pkg.zip
+          ls -lh /tmp/pkg.zip
+          rm -rf assets
+          unzip -oq /tmp/pkg.zip -d .
+          ls -la
+          find assets -maxdepth 1 -type d
+      - name: Commit and push
+        run: |
+          git config user.name 'lengshao-bot'
+          git config user.email 'bot@lengshao.local'
+          git add -A
+          git commit -m 'release: v5.11.0 多人合账（2-8 人）' || echo 'nothing to commit'
+          git push origin HEAD:main
