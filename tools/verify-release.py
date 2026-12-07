@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""发布前自检：校验版本、资源路径、缓存名、版本记录是否一致。
+
+用法：
+    python3 tools/verify-release.py [工作目录]
+默认工作目录是脚本上一级；工作目录里应当有 index.html / sw.js / assets/<ver>/app.js
+和 assets/<ver>/changelog.json。
+
+退出码 0 = 全通过，1 = 有不一致项（已逐条打印）。
+只做只读检查，不改任何文件。
+"""
+import json
+import os
+import re
+import sys
+
+
+def fail(errors, msg):
+    errors.append(msg)
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    errors = []
+
+    assets_dir = os.path.join(root, "assets")
+    if not os.path.isdir(assets_dir):
+        print("缺少 assets 目录：", assets_dir)
+        return 1
+    versions = sorted(d for d in os.listdir(assets_dir) if d.startswith("v"))
+    if len(versions) != 1:
+        fail(errors, "assets 下应只保留当前版本目录，实际有 %d 个：%s" % (len(versions), ", ".join(versions)))
+    if not versions:
+        print("assets 下没有版本目录")
+        return 1
+    ver = versions[-1]                      # 例如 v5.9.2
+    num = ver[1:]                           # 例如 5.9.2
+
+    # 1) index.html：资源路径、data-ver、vVer、vCur
+    index_html = open(os.path.join(root, "index.html"), encoding="utf-8").read()
+    stale_paths = sorted(set(re.findall(r"assets/(v[0-9.]+)/", index_html)))
+    if stale_paths != [ver]:
+        fail(errors, "index.html 引用的资源目录为 %s，应为 %s" % (stale_paths, ver))
+    if ('data-ver="%s"' % ver) not in index_html:
+        fail(errors, "index.html 缺少 data-ver=\"%s\"" % ver)
+    if ('<b id="vCur">%s</b>' % ver) not in index_html:
+        fail(errors, "index.html 的 #vCur 文本不是 %s" % ver)
+
+    # 2) sw.js：CACHE 名
+    sw = open(os.path.join(root, "sw.js"), encoding="utf-8").read()
+    cache = re.search(r"CACHE\s*=\s*'([^']+)'", sw)
+    if not cache:
+        fail(errors, "sw.js 里找不到 CACHE 常量")
+    elif cache.group(1) != "ledger-" + ver:
+        fail(errors, "sw.js 的 CACHE 是 %s，应为 ledger-%s" % (cache.group(1), ver))
+
+    # 3) app.js：VER / VER_LABEL / 兜底串
+    app = open(os.path.join(assets_dir, ver, "app.js"), encoding="utf-8").read()
+    for name in ("VER", "VER_LABEL"):
+        m = re.search(r"var %s\s*=\s*'([^']+)'" % name, app)
+        if not m:
+            fail(errors, "app.js 找不到 %s 常量" % name)
+        elif m.group(1) != num:
+            fail(errors, "app.js 的 %s 是 %s，应为 %s" % (name, m.group(1), num))
+    bad_fallback = re.findall(r"\|\|\s*'(v[0-9.]+)'", app)
+    stale_fallback = [v for v in bad_fallback if v != ver]
+    if stale_fallback:
+        fail(errors, "app.js 存在与当前版本不符的兜底版本串：%s" % ", ".join(sorted(set(stale_fallback))))
+
+    # 4) changelog.json：首条版本
+    cl = json.load(open(os.path.join(assets_dir, ver, "changelog.json"), encoding="utf-8"))
+    if not cl:
+        fail(errors, "changelog.json 为空")
+    elif cl[0].get("v") != num:
+        fail(errors, "changelog.json 首条版本是 %s，应为 %s" % (cl[0].get("v"), num))
+
+    # 5) README / CHANGELOG 标题
+    readme = open(os.path.join(root, "README.md"), encoding="utf-8").read()
+    if ver not in readme.splitlines()[0]:
+        fail(errors, "README 标题未包含 %s" % ver)
+    changelog_md = open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8").read()
+    if ("## %s " % ver) not in changelog_md:
+        fail(errors, "CHANGELOG.md 缺少 %s 小节" % ver)
+
+    if errors:
+        print("✗ 自检未通过（%d 项）：" % len(errors))
+        for e in errors:
+            print("  -", e)
+        return 1
+
+    print("✓ 自检通过：版本 %s，资源路径 / CACHE / 常量 / 记录 / 文档一致" % ver)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
