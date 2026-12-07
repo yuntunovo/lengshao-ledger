@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('../assets/v5.9.1/lib/shared.js');
+const S = require('../assets/v5.9.2/lib/shared.js');
 
 const members = {
   me: { id: 'me', nick: '小冷', updatedAt: 1 },

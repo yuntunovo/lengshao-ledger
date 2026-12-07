@@ -1,4 +1,4 @@
-# 私房账本 · Lengshao Ledger v5.9.1
+# 私房账本 · Lengshao Ledger v5.9.2
 
 本地优先的个人 / 双人记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
 
@@ -297,7 +297,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 1. 强制刷新：`Ctrl/Cmd + Shift + R`。
 2. 关闭所有账本标签页，再打开。
 3. 开发者工具 → Application → Service Workers → Unregister。
-4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.9.0`，并且 `assets/v5.9.1/` 文件已上传。
+4. 确认 `sw.js` 里的 `CACHE` 是 `ledger-v5.9.0`，并且 `assets/v5.9.2/` 文件已上传。
 
 ### 7.5 共享账本显示“等待对方加入”
 
@@ -326,7 +326,7 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 ├── _headers                   # 缓存与安全响应头
 ├── sw.js                      # Service Worker
 ├── manifest.webmanifest       # PWA 清单
-├── assets/v5.9.1/
+├── assets/v5.9.2/
 │   ├── app.js                 # 主程序与共享账本 UI
 │   ├── style.css              # 基础业务样式
 │   ├── changelog.json         # 应用内更新记录
@@ -351,10 +351,10 @@ wrangler pages deploy . --project-name lengshao-ledger --branch main
 
 ```bash
 # 语法检查
-node --check assets/v5.9.1/app.js
-node --check assets/v5.9.1/lib/parse.js
-node --check assets/v5.9.1/lib/shared.js
-node --check assets/v5.9.1/lib/backup.js
+node --check assets/v5.9.2/app.js
+node --check assets/v5.9.2/lib/parse.js
+node --check assets/v5.9.2/lib/shared.js
+node --check assets/v5.9.2/lib/backup.js
 
 # 全部回归（解析、共享、备份、界面结构）
 node --test tests/*.test.js
@@ -367,7 +367,7 @@ python3 -m http.server 8788
 
 ```bash
 node - <<'NODE'
-const S = require('./assets/v5.9.1/lib/shared.js');
+const S = require('./assets/v5.9.2/lib/shared.js');
 const data = {
   items: [{
     id: 'x', kind: 'exp', note: '火锅', amount: 100,
