@@ -1,0 +1,24 @@
+name: sync-v592
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-v592.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace assets with v5.9.2 package
+        run: |
+          rm -rf assets/v5.9.0 assets/v5.9.1 assets/v5.9.2
+          curl -L --fail -o /tmp/pkg.zip https://aka.doubaocdn.com/s/PGBkhY09zf
+          unzip -o /tmp/pkg.zip -d .
+          ls -la assets
+          git config user.name "lengshao-sync"
+          git config user.email "sync@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: 私房账本 v5.9.2 - 版本兜底派生 / 发布自检 / 经验复盘" || true
+          git push
