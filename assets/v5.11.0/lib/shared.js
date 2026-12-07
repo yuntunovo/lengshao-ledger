@@ -348,13 +348,6 @@ var LedgerShared=(function(){
   function splitLabel(it){
     return splitLabelMulti(it,2);
   }
-  function splitLabelOld(it){
-    if(it.kind==='settle') return '结算';
-    if(it.split==='me') return '我全额';
-    if(it.split==='other') return '对方全额';
-    if(it.split==='custom') return '我 '+(round2(it.myShare)||0)+'%';
-    return 'AA 平摊';
-  }
   /* 列表筛选：scope=all|month|me|other，可叠加分类。
      纯函数，只按已规范化的条目判断，不读 DOM、不读时间。 */
   function visibleItems(items,opt){
