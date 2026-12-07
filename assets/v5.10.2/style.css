@@ -2211,3 +2211,25 @@ html[data-theme="dark"]{
 }
 .hqmore[hidden]{display:none!important}
 .hqmore:active{transform:scale(.92)}
+
+/* ===== v5.10.2 iOS 键盘放大修复（可整块删除即回到旧行为） =====
+   原因：iOS Safari / WKWebView 在聚焦 font-size 小于 16px 的输入框时会自动把整页放大且不缩回。
+   本仓多数输入框用 calc(16px * var(--fs))，字号档位「精巧 0.93」「极小 0.86」会落到 14.9 / 13.8px，
+   设置页结算行、规则行等还有 12.5–15px 的固定值，于是「部分界面」一开键盘就放大。
+   做法：把输入类控件的字号下限集中到 --fs-input-min（默认 16px），低于则抬到 16px，高于则保留档位缩放。 */
+:root{--fs-input-min:16px}
+@supports (-webkit-touch-callout:none){
+  input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]),
+  textarea,
+  select,
+  [contenteditable="true"]{
+    font-size:max(var(--fs-input-min),calc(1em * var(--fs)))!important;
+  }
+}
+@media (pointer:coarse) and (max-width:900px){
+  input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]),
+  textarea,
+  select{
+    font-size:max(var(--fs-input-min),calc(1em * var(--fs)))!important;
+  }
+}

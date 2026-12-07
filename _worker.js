@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.10.1
+ * Cloudflare Pages Advanced Mode Worker (`_worker.js`) — v5.10.2
  * - POST /api/shared: 双人共享房间，优先走 SHARED_ROOMS Durable Object；旧 KV 房间首次访问自动迁移
  * - POST /api/sync  : 账号注册/登录/快照列表/上传(最多保留3份自动删过期)/拉取/快捷指令密钥与收件箱拉取
  * - POST /api/inbox : iOS 快捷指令静默入账接口（文字记账 / 背点三下截图直连 DeepSeek 识图入队，零网页跳转）

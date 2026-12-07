@@ -90,6 +90,13 @@ def main():
             fail(errors, "index.html 首帧默认主题是 %s，应为 %s（与 theme.js 的 ACCENT_DEFAULT 对齐）"
                  % (first_key.group(1), want))
 
+    # 4d) iOS 输入字号下限（防键盘弹出整页放大）
+    css = open(os.path.join(assets_dir, ver, "style.css"), encoding="utf-8").read()
+    if "--fs-input-min" not in css:
+        fail(errors, "style.css 缺少 --fs-input-min 输入字号下限（iOS 聚焦小字号输入会整页放大）")
+    if "-webkit-touch-callout" not in css:
+        fail(errors, "style.css 缺少 iOS 输入字号下限的 @supports 规则")
+
     # 4c) 测试不得写死版本目录（写死则每次升版必断）
     tests_dir = os.path.join(root, "tests")
     if os.path.isdir(tests_dir):
