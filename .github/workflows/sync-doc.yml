@@ -1,0 +1,23 @@
+name: sync-doc
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-doc.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync lesson doc from source
+        run: |
+          curl -L --fail -o "docs/经验复盘与改法约定.md" https://aka.doubaocdn.com/s/exp1EUQrR1
+          ls -l docs
+          wc -c "docs/经验复盘与改法约定.md"
+          git config user.name "lengshao-sync"
+          git config user.email "sync@users.noreply.github.com"
+          git add -A
+          git commit -m "docs: 同步经验复盘（全文）" || true
+          git push
