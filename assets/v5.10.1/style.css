@@ -2087,3 +2087,127 @@ html[data-theme="dark"] .standalone-cfg .csec.cfg-cap{
 #aiDrawer .msgs,#aiDrawer .aiinput,#aiDrawer .quick{
   background:var(--lg-drawer-body)!important;
 }
+
+/* ==================== v5.10.0 六大主题浅深双模式特色完善 + Dock 透明度可调 + 顶栏胶囊左叉右箭 ==================== */
+/* 1. 六大主题浅色/深色完整配色与专属纸墨质感（统一走语义变量，深浅模式绝不串色） */
+html[data-accent-key="ink"]{
+  --paper:#F3F4F6;--paper-2:#E6E8ED;--sheet:#FFFFFF;--sheet-hi:#FFFFFF;
+  --ink:#23262E;--ink-2:#525866;--muted:#8890A0;--line:#DFE3EA;--line-2:#ECEFF4;
+  --rose:#5A5F6B;--rose-deep:#323640;--rose-soft:#EAEDF2;--rose-line:#CFD4DE;--rose-rgb:90,95,107;--rose-soft-rgb:234,237,242;
+}
+html[data-theme="dark"][data-accent-key="ink"]{
+  --paper:#181A1F;--paper-2:#23262D;--sheet:#21242B;--sheet-hi:#2A2E37;
+  --ink:#F0F2F5;--ink-2:#C4C9D4;--muted:#8E95A5;--line:#383D49;--line-2:#2C303A;
+  --rose:#9BA3B4;--rose-deep:#D3D8E3;--rose-soft:rgba(155,163,180,.18);--rose-line:rgba(155,163,180,.36);--rose-rgb:155,163,180;--rose-soft-rgb:45,50,60;
+}
+html[data-accent-key="ink"] .aura{opacity:.14!important}
+html[data-accent-key="ink"] .card,html[data-accent-key="ink"] .cfg-page .csec.cfg-cap{border-radius:16px!important}
+
+/* 玫瑰：温润淡绯宣纸底 + 柔雅圆角 */
+html[data-accent-key="rose"]{
+  --paper:#FBF2F1;--paper-2:#F5E1E3;--sheet:#FFFBFB;--sheet-hi:#FFFFFF;
+  --ink:#3B2B32;--ink-2:#6E555C;--muted:#A48991;--line:#EAD6D9;--line-2:#F4E5E7;
+  --rose:#C25A6E;--rose-deep:#9F4355;--rose-soft:#F7DCE1;--rose-line:#E3BCC4;--rose-rgb:194,90,110;--rose-soft-rgb:247,220,225;
+}
+html[data-theme="dark"][data-accent-key="rose"]{
+  --paper:#211A1E;--paper-2:#31242B;--sheet:#2B2127;--sheet-hi:#35282F;
+  --ink:#F6EBEF;--ink-2:#D7BEC5;--muted:#A78E96;--line:#4C363D;--line-2:#392A30;
+  --rose:#D98A9B;--rose-deep:#F1B2BE;--rose-soft:rgba(217,138,155,.18);--rose-line:rgba(217,138,155,.36);--rose-rgb:217,138,155;--rose-soft-rgb:62,44,50;
+}
+
+/* 茶金：暖米信笺横格纸纹 + 书卷宋体标题 */
+html[data-accent-key="tea"]{
+  --paper:#F7F3EC;--paper-2:#ECE4D7;--sheet:#FDFBF7;--sheet-hi:#FFFFFF;
+  --ink:#382E22;--ink-2:#6B5B47;--muted:#9C8C78;--line:#E4DACB;--line-2:#F0E9DD;
+  --rose:#9C7E52;--rose-deep:#735935;--rose-soft:#EFE7DA;--rose-line:#D8C9B2;--rose-rgb:156,126,82;--rose-soft-rgb:239,231,218;
+}
+html[data-theme="dark"][data-accent-key="tea"]{
+  --paper:#1E1B16;--paper-2:#2C261E;--sheet:#27221B;--sheet-hi:#322B22;
+  --ink:#F4EDE2;--ink-2:#CFC3B2;--muted:#9C8F7E;--line:#463C2F;--line-2:#352E24;
+  --rose:#C9A875;--rose-deep:#E6CFA8;--rose-soft:rgba(201,168,117,.18);--rose-line:rgba(201,168,117,.36);--rose-rgb:201,168,117;--rose-soft-rgb:58,48,36;
+}
+html[data-accent-key="tea"] body{background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--rose) 5%,transparent) 0 1px,transparent 1px 28px)!important}
+html[data-accent-key="tea"] h1,html[data-accent-key="tea"] h2{font-family:"Songti SC","Noto Serif SC","STSong",serif!important;letter-spacing:.08em}
+
+/* 青蓝：冰瓷点阵手账纸 + 清透利落 */
+html[data-accent-key="blue"]{
+  --paper:#F1F5F6;--paper-2:#E2ECEE;--sheet:#FAFCFD;--sheet-hi:#FFFFFF;
+  --ink:#223339;--ink-2:#4E666E;--muted:#829AA2;--line:#D4E2E6;--line-2:#E6EFF2;
+  --rose:#4B7A87;--rose-deep:#325A66;--rose-soft:#E2ECEF;--rose-line:#BFD3D9;--rose-rgb:75,122,135;--rose-soft-rgb:226,236,239;
+}
+html[data-theme="dark"][data-accent-key="blue"]{
+  --paper:#151D20;--paper-2:#1F2B30;--sheet:#1C262A;--sheet-hi:#243137;
+  --ink:#EAF2F4;--ink-2:#BDD0D6;--muted:#88A0A8;--line:#31434A;--line-2:#26343A;
+  --rose:#7EB2C0;--rose-deep:#B5DBE6;--rose-soft:rgba(126,178,192,.18);--rose-line:rgba(126,178,192,.36);--rose-rgb:126,178,192;--rose-soft-rgb:35,52,58;
+}
+html[data-accent-key="blue"] body{background-image:radial-gradient(color-mix(in srgb,var(--rose) 14%,transparent) 1px,transparent 1px)!important;background-size:20px 20px!important}
+
+/* 松绿：青松竹纸竖纹 + 舒展护眼大圆角 */
+html[data-accent-key="sage"]{
+  --paper:#F2F5F2;--paper-2:#E3ECE4;--sheet:#FAFDFB;--sheet-hi:#FFFFFF;
+  --ink:#24332A;--ink-2:#4F6658;--muted:#839A8B;--line:#D4E3D8;--line-2:#E7F0E9;
+  --rose:#4F7B62;--rose-deep:#365B46;--rose-soft:#E4EEE8;--rose-line:#BFD5C7;--rose-rgb:79,123,98;--rose-soft-rgb:228,238,232;
+}
+html[data-theme="dark"][data-accent-key="sage"]{
+  --paper:#161D19;--paper-2:#202B24;--sheet:#1C2520;--sheet-hi:#25312A;
+  --ink:#ECF3EE;--ink-2:#BFCFCA;--muted:#89A091;--line:#324439;--line-2:#26352C;
+  --rose:#84B396;--rose-deep:#B8DEC6;--rose-soft:rgba(132,179,150,.18);--rose-line:rgba(132,179,150,.36);--rose-rgb:132,179,150;--rose-soft-rgb:36,52,42;
+}
+html[data-accent-key="sage"] body{background-image:repeating-linear-gradient(90deg,color-mix(in srgb,var(--rose) 4.5%,transparent) 0 1px,transparent 1px 18px)!important}
+html[data-accent-key="sage"] .card,html[data-accent-key="sage"] .cfg-page .csec.cfg-cap{border-radius:26px!important}
+
+/* 暮紫：烟霞斜向星砂细织纹 + 柔雅圆角 */
+html[data-accent-key="plum"]{
+  --paper:#F5F2F7;--paper-2:#EAE3EF;--sheet:#FCFAFD;--sheet-hi:#FFFFFF;
+  --ink:#31283A;--ink-2:#605270;--muted:#9384A4;--line:#E1D8EB;--line-2:#EFEAF5;
+  --rose:#7B6691;--rose-deep:#59466E;--rose-soft:#EDE6F3;--rose-line:#CFC1DC;--rose-rgb:123,102,145;--rose-soft-rgb:237,230,243;
+}
+html[data-theme="dark"][data-accent-key="plum"]{
+  --paper:#1C1822;--paper-2:#282232;--sheet:#241F2C;--sheet-hi:#2E2839;
+  --ink:#F2ECF7;--ink-2:#C9BDD6;--muted:#9688A8;--line:#40374E;--line-2:#322B3E;
+  --rose:#AE97C7;--rose-deep:#D6C6E8;--rose-soft:rgba(174,151,199,.18);--rose-line:rgba(174,151,199,.36);--rose-rgb:174,151,199;--rose-soft-rgb:48,40,60;
+}
+html[data-accent-key="plum"] body{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--rose) 4%,transparent) 0 1px,transparent 1px 16px)!important}
+html[data-accent-key="plum"] .card,html[data-accent-key="plum"] .cfg-page .csec.cfg-cap{border-radius:24px!important}
+
+/* 2. Dock 液态玻璃透明度动态变量（用户滑块实时驱动，自动兼容老旧浏览器与降低透明度） */
+:root{
+  --lg-dock-alpha:42%;
+  --lg-dock-alpha-hi:52%;
+  --lg-dock-bg:linear-gradient(155deg,color-mix(in srgb,#ffffff var(--lg-dock-alpha-hi),transparent) 0%,color-mix(in srgb,var(--sheet) var(--lg-dock-alpha),transparent) 100%);
+}
+html[data-theme="dark"]{
+  --lg-dock-bg:linear-gradient(155deg,color-mix(in srgb,var(--sheet-hi) var(--lg-dock-alpha-hi),transparent) 0%,color-mix(in srgb,var(--sheet) var(--lg-dock-alpha),transparent) 100%);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root,html[data-theme="dark"]{--lg-dock-bg:var(--sheet)}
+}
+@supports not (background-color:color-mix(in srgb,#000 10%,#fff)){
+  :root,html[data-theme="dark"]{--lg-dock-bg:var(--sheet)}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root,html[data-theme="dark"]{--lg-dock-bg:var(--sheet)}
+}
+.dock-alpha-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
+.dock-alpha-val{font-size:12px;font-weight:600;color:var(--rose-deep);font-variant-numeric:tabular-nums}
+.dock-alpha-row{display:flex;align-items:center;gap:10px;margin-top:6px}
+.dock-alpha-row span{flex:none;font-size:11px;color:var(--muted)}
+.dock-alpha-row input[type="range"]{flex:1 1 auto;min-width:0;accent-color:var(--rose);height:26px;cursor:pointer}
+
+/* 3. 顶部快捷胶囊栏：统一叉号放左侧 + 中间滚动轨道 + 右侧溢出箭头提示 */
+.hqbar{display:flex;align-items:center;gap:6px;overflow:visible!important;position:relative}
+.hqbar[hidden]{display:none!important}
+.hqbar .hqdismiss{flex:0 0 auto;order:0}
+.hqtrack{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.hqtrack::-webkit-scrollbar{display:none}
+.hqmore{
+  flex:0 0 auto;width:28px;height:28px;border-radius:999px;
+  border:1px solid var(--rose-line);
+  background:color-mix(in srgb,var(--sheet) 82%,transparent);
+  color:var(--rose-deep);font:inherit;font-size:16px;font-weight:600;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:-6px 0 14px color-mix(in srgb,var(--paper) 82%,transparent);
+  transition:transform .14s,background .16s;
+}
+.hqmore[hidden]{display:none!important}
+.hqmore:active{transform:scale(.92)}

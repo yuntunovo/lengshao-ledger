@@ -1,6 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('../assets/v5.9.3/lib/shared.js');
+const fs = require('node:fs');
+const path = require('node:path');
+// 资源目录跟随 assets/ 下唯一版本目录，升版不再改测试
+const ADIR = path.join(__dirname, '..', 'assets');
+const VDIR = path.join(ADIR, fs.readdirSync(ADIR).filter(d => d.startsWith('v')).sort().pop());
+const LIB = (n) => path.join(VDIR, 'lib', n);
+const S = require(LIB('shared.js'));
 
 const members = {
   me: { id: 'me', nick: '小冷', updatedAt: 1 },

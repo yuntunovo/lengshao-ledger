@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FBF3F2">
-<script>(function(){try{var p=localStorage.getItem('pink-ledger-theme')||'auto';var d=p==='dark'||(p!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d) document.documentElement.setAttribute('data-theme','dark');var ac=(localStorage.getItem('pink-ledger-accent')||'').toLowerCase();var map={'#a8813f':'tea','#3e7c8a':'blue','#4f7b62':'sage','#7c6394':'plum','#5a5f6b':'ink'};var key=map[ac]||'rose';var lightBar={rose:'#FBF3F2',tea:'#FBF3E9',blue:'#EDF5F5',sage:'#F0F5F1',plum:'#F6F2F8',ink:'#F4F4F5'};var darkBar={rose:'#2E2228',tea:'#221C15',blue:'#161F23',sage:'#19231D',plum:'#221C27',ink:'#1B1C1F'};var bar=d?darkBar[key]:lightBar[key];var tm=document.querySelector('meta[name="theme-color"]');if(tm) tm.setAttribute('content',bar);var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb) sb.setAttribute('content',d?'black-translucent':'default');var cm=document.querySelector('meta[name="color-scheme"]');if(cm) cm.setAttribute('content',d?'dark light':'light dark');document.documentElement.setAttribute('data-accent-key',key);var fs=localStorage.getItem('pink-ledger-fsize')||'md';document.documentElement.setAttribute('data-fsize',fs);}catch(e){}})();</script>
+<script>(function(){try{var p=localStorage.getItem('pink-ledger-theme')||'auto';var d=p==='dark'||(p!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d) document.documentElement.setAttribute('data-theme','dark');var ac=(localStorage.getItem('pink-ledger-accent')||'').toLowerCase();var map={'#a8813f':'tea','#3e7c8a':'blue','#4f7b62':'sage','#7c6394':'plum','#5a5f6b':'ink'};var key=map[ac]||'ink';var lightBar={rose:'#FBF3F2',tea:'#FBF3E9',blue:'#EDF5F5',sage:'#F0F5F1',plum:'#F6F2F8',ink:'#F4F4F5'};var darkBar={rose:'#2E2228',tea:'#221C15',blue:'#161F23',sage:'#19231D',plum:'#221C27',ink:'#1B1C1F'};var bar=d?darkBar[key]:lightBar[key];var tm=document.querySelector('meta[name="theme-color"]');if(tm) tm.setAttribute('content',bar);var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb) sb.setAttribute('content',d?'black-translucent':'default');var cm=document.querySelector('meta[name="color-scheme"]');if(cm) cm.setAttribute('content',d?'dark light':'light dark');document.documentElement.setAttribute('data-accent-key',key);var fs=localStorage.getItem('pink-ledger-fsize')||'md';document.documentElement.setAttribute('data-fsize',fs);}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.9.3/style.css">
+<link rel="stylesheet" href="assets/v5.10.1/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -78,12 +78,15 @@
   </div>
 
   <div class="hqbar anim" id="homeQuickBar" aria-label="快捷入口" hidden>
-    <button class="hqpill" id="hqBills" type="button" data-hq-tab="book" data-hq-sec="billSec"><i class="hqdot" style="--hq:var(--rose)"></i><span>周期账单</span><em id="hqBillsMeta">去添加</em></button>
-    <button class="hqpill" id="hqBudget" type="button" data-hq-tab="book" data-hq-sec="budgetSec"><i class="hqdot" style="--hq:var(--warn)"></i><span>月度预算</span><em id="hqBudgetMeta">未设</em></button>
-    <button class="hqpill" id="hqPayday" type="button" data-hq-tab="book" data-hq-sec="paydaySec"><i class="hqdot" style="--hq:var(--cash)"></i><span>发薪账期</span><em id="hqPaydayMeta">1号</em></button>
-    <button class="hqpill" id="hqCloud" type="button" data-hq-tab="account" data-hq-sec="cloudSec"><i class="hqdot" id="hqCloudDot" style="--hq:var(--muted)"></i><span>云备份</span><em id="hqCloudMeta">未登录</em></button>
-    <button class="hqpill" id="hqShortcut" type="button" data-hq-tab="general" data-hq-sec="shortcutSec"><i class="hqdot" style="--hq:var(--bbz)"></i><span>背点识图</span><em>iPhone</em></button>
-    <button class="hqdismiss" id="hqDismiss" type="button" aria-label="收起新手引导" title="收起未设置的入口" hidden>×</button>
+    <button class="hqdismiss" id="hqDismiss" type="button" aria-label="收起快捷入口" title="收起未设置的入口" hidden>×</button>
+    <div class="hqtrack" id="hqTrack">
+      <button class="hqpill" id="hqBills" type="button" data-hq-tab="book" data-hq-sec="billSec"><i class="hqdot" style="--hq:var(--rose)"></i><span>周期账单</span><em id="hqBillsMeta">去添加</em></button>
+      <button class="hqpill" id="hqBudget" type="button" data-hq-tab="book" data-hq-sec="budgetSec"><i class="hqdot" style="--hq:var(--warn)"></i><span>月度预算</span><em id="hqBudgetMeta">未设</em></button>
+      <button class="hqpill" id="hqPayday" type="button" data-hq-tab="book" data-hq-sec="paydaySec"><i class="hqdot" style="--hq:var(--cash)"></i><span>发薪账期</span><em id="hqPaydayMeta">1号</em></button>
+      <button class="hqpill" id="hqCloud" type="button" data-hq-tab="account" data-hq-sec="cloudSec"><i class="hqdot" id="hqCloudDot" style="--hq:var(--muted)"></i><span>云备份</span><em id="hqCloudMeta">未登录</em></button>
+      <button class="hqpill" id="hqShortcut" type="button" data-hq-tab="general" data-hq-sec="shortcutSec"><i class="hqdot" style="--hq:var(--bbz)"></i><span>背点识图</span><em>iPhone</em></button>
+    </div>
+    <button class="hqmore" id="hqMoreArrow" type="button" aria-label="向右查看更多快捷入口" title="向右查看更多" hidden>›</button>
   </div>
 
   <div class="billdue" id="billDue" hidden role="status" aria-live="polite">
@@ -434,14 +437,24 @@
     <div class="sub-div"></div>
     <label class="mt">主题配色</label>
     <div class="accentRow accent-grid" id="accentRow">
-      <button class="swatch on" type="button" data-accent="" aria-pressed="true" aria-label="玫瑰主题"><i style="--sw:#C25A6E"></i><span>玫瑰</span></button>
+      <button class="swatch on" type="button" data-accent="" aria-pressed="true" aria-label="墨灰主题"><i style="--sw:#5A5F6B"></i><span>墨灰</span></button>
+      <button class="swatch" type="button" data-accent="#C25A6E" aria-pressed="false" aria-label="玫瑰主题"><i style="--sw:#C25A6E"></i><span>玫瑰</span></button>
       <button class="swatch" type="button" data-accent="#A8813F" aria-pressed="false" aria-label="茶金主题"><i style="--sw:#A8813F"></i><span>茶金</span></button>
       <button class="swatch" type="button" data-accent="#3E7C8A" aria-pressed="false" aria-label="青蓝主题"><i style="--sw:#3E7C8A"></i><span>青蓝</span></button>
       <button class="swatch" type="button" data-accent="#4F7B62" aria-pressed="false" aria-label="松绿主题"><i style="--sw:#4F7B62"></i><span>松绿</span></button>
       <button class="swatch" type="button" data-accent="#7C6394" aria-pressed="false" aria-label="暮紫主题"><i style="--sw:#7C6394"></i><span>暮紫</span></button>
-      <button class="swatch" type="button" data-accent="#5A5F6B" aria-pressed="false" aria-label="墨灰主题"><i style="--sw:#5A5F6B"></i><span>墨灰</span></button>
     </div>
-    <p class="csec-tip" id="accentTip">当前：玫瑰（淡绯宣纸底 · 温润经典），浅色与深色模式自动适配。</p>
+    <p class="csec-tip" id="accentTip">当前：墨灰（极简素笺底 · 克制画册），浅色与深色模式自动适配。</p>
+    <div class="sub-div"></div>
+    <div class="dock-alpha-head">
+      <label for="dockAlphaRange">导航栏液态玻璃通透度 <span class="lab-note">实时生效</span></label>
+      <span class="dock-alpha-val" id="dockAlphaVal">42%</span>
+    </div>
+    <div class="dock-alpha-row">
+      <span>更透</span>
+      <input id="dockAlphaRange" type="range" min="18" max="82" step="2" value="42" aria-label="导航栏液态玻璃透明度">
+      <span>更实</span>
+    </div>
   </section>
 
   <section class="csec" id="chSec" data-cgroup="book" hidden>
@@ -522,7 +535,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.9.3">v5.9.3</span>
+      <span class="vver" id="vVer" data-ver="v5.10.1">v5.10.1</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -530,7 +543,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.9.3</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.10.1</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1162,14 +1175,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.9.3/lib/catalog.js"></script>
-<script defer src="assets/v5.9.3/lib/parse.js"></script>
-<script defer src="assets/v5.9.3/lib/calc.js"></script>
-<script defer src="assets/v5.9.3/lib/theme.js"></script>
-<script defer src="assets/v5.9.3/lib/features.js"></script>
-<script defer src="assets/v5.9.3/lib/shared.js"></script>
-<script defer src="assets/v5.9.3/lib/backup.js"></script>
-<script defer src="assets/v5.9.3/app.js"></script>
+<script defer src="assets/v5.10.1/lib/catalog.js"></script>
+<script defer src="assets/v5.10.1/lib/parse.js"></script>
+<script defer src="assets/v5.10.1/lib/calc.js"></script>
+<script defer src="assets/v5.10.1/lib/theme.js"></script>
+<script defer src="assets/v5.10.1/lib/features.js"></script>
+<script defer src="assets/v5.10.1/lib/shared.js"></script>
+<script defer src="assets/v5.10.1/lib/backup.js"></script>
+<script defer src="assets/v5.10.1/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

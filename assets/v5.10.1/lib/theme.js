@@ -8,18 +8,18 @@ function create(ctx){
 var THEME_KEY='pink-ledger-theme';
 /* ===== 主题色：三套低饱和预设，不再开放自定义色 ===== */
 var ACCENT_KEY='pink-ledger-accent';
-var ACCENT_DEFAULT='#c25a6e';
+var ACCENT_DEFAULT='#5a5f6b';
 var ACCENT_PRESETS=[
-  ['玫瑰','#c25a6e','rose','淡绯宣纸底 · 温润经典'],
-  ['茶金','#a8813f','tea','暖米麻纸底 · 复古宋体手账'],
-  ['青蓝','#3e7c8a','blue','清浅冰瓷底 · 清透利落'],
-  ['松绿','#4f7b62','sage','竹影素纸底 · 自然护眼'],
-  ['暮紫','#7c6394','plum','烟霞微薰底 · 柔雅大圆角'],
-  ['墨灰','#5a5f6b','ink','极简素笺底 · 克制黑白']
+  ['墨灰','#5a5f6b','ink','极简素笺底 · 克制画册'],
+  ['玫瑰','#c25a6e','rose','淡绯花笺底 · 温润经典'],
+  ['茶金','#a8813f','tea','暖米信笺横纹 · 书卷宋体'],
+  ['青蓝','#3e7c8a','blue','清浅点阵手账 · 冰瓷利落'],
+  ['松绿','#4f7b62','sage','青松竹纸竖纹 · 舒展护眼'],
+  ['暮紫','#7c6394','plum','烟霞星砂织纹 · 柔雅圆角']
 ];
 function accentKeyFor(hex){
   for(var i=0;i<ACCENT_PRESETS.length;i++) if(ACCENT_PRESETS[i][1]===hex) return ACCENT_PRESETS[i][2];
-  return 'rose';
+  return 'ink';
 }
 function presetAccent(hex){
   var h=String(hex||'').toLowerCase();
@@ -37,12 +37,12 @@ function normalizeAccentInput(input){
   }
   var raw=s.match(/^(?:0x)?([0-9a-f]{6})$/i);
   if(raw) return presetAccent('#'+raw[1].toLowerCase())||null;
-  if(/玫瑰|粉|红|rose|pink|red/.test(s)) return ACCENT_DEFAULT;
+  if(/玫瑰|粉|红|rose|pink|red/.test(s)) return '#c25a6e';
   if(/茶金|金|黄|gold|amber|yellow/.test(s)) return '#a8813f';
   if(/青蓝|青|蓝|teal|blue|cyan/.test(s)) return '#3e7c8a';
   if(/松绿|绿|竹|森|sage|green/.test(s)) return '#4f7b62';
   if(/暮紫|紫|薰|plum|purple|violet/.test(s)) return '#7c6394';
-  if(/墨灰|墨|灰|黑|极简|ink|gray|grey|mono/.test(s)) return '#5a5f6b';
+  if(/墨灰|墨|灰|黑|极简|ink|gray|grey|mono/.test(s)) return ACCENT_DEFAULT;
   return null;
 }
 function accentPref(){
@@ -112,7 +112,7 @@ function paintAccent(color){
   }
   var tip=document.getElementById('accentTip');
   if(tip){
-    var name='玫瑰', desc='淡绯宣纸底 · 温润经典';
+    var name='墨灰', desc='极简素笺底 · 克制画册';
     for(var i=0;i<ACCENT_PRESETS.length;i++) if(ACCENT_PRESETS[i][1]===cur){ name=ACCENT_PRESETS[i][0]; desc=ACCENT_PRESETS[i][3]||''; }
     tip.textContent='当前：'+name+'（'+desc+'），浅色与深色模式自动适配。';
   }
@@ -142,8 +142,8 @@ function applyAccent(color,persist){
   var root=document.documentElement;
   var cur=presetAccent(String(color||'').toLowerCase());
   var akey=accentKeyFor(cur);
-  if(!cur||cur===ACCENT_DEFAULT||akey==='sage'||akey==='plum'||akey==='ink'){
-    root.setAttribute('data-accent-key',cur?akey:'rose');
+  if(!cur||cur===ACCENT_DEFAULT||akey==='rose'||akey==='tea'||akey==='blue'||akey==='sage'||akey==='plum'||akey==='ink'){
+    root.setAttribute('data-accent-key',cur?akey:'ink');
     root.style.removeProperty('--rose');
     root.style.removeProperty('--rose-deep');
     root.style.removeProperty('--rose-soft');
@@ -191,7 +191,7 @@ function setAccent(color){
   var cur=normalizeAccentInput(color);
   if(color&&!cur){ toast('目前支持玫瑰、茶金、青蓝、松绿、暮紫、墨灰六套主题','warn'); return; }
   runThemeTransition(function(){ applyAccent(cur,true); });
-  toast(cur?'已切换主题风格':'已恢复玫瑰默认主题','ok');
+  toast(cur?'已切换主题风格':'已恢复墨灰默认主题','ok');
 }
 function paintDefaultCh(){
   ['exp','inc'].forEach(function(kind){

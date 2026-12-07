@@ -3152,7 +3152,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.9.3/lib/sync.js';
+      s.src='assets/v5.10.1/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3853,8 +3853,54 @@ function bindAI(){
       bar.hidden=!anyVisible;
     }
     refreshCapBadges();
+    if(window.__updateHqOverflowArrow){ window.__updateHqOverflowArrow(); requestAnimationFrame(window.__updateHqOverflowArrow); }
   }
   window.__paintHomeQuickBar=paintHomeQuickBar;
+
+  /* v5.10.1 导航栏液态玻璃通透度调节（实时驱动 --lg-dock-alpha） */
+  (function initDockAlpha(){
+    var KEY='pink-ledger-dock-alpha';
+    var inp=$('dockAlphaRange'), valEl=$('dockAlphaVal');
+    function clamp(v){ var n=parseInt(v,10); if(!isFinite(n)) n=42; return Math.max(18,Math.min(82,n)); }
+    function applyAlpha(n,persist){
+      var v=clamp(n);
+      var hi=Math.min(92,v+10);
+      document.documentElement.style.setProperty('--lg-dock-alpha',v+'%');
+      document.documentElement.style.setProperty('--lg-dock-alpha-hi',hi+'%');
+      if(inp) inp.value=String(v);
+      if(valEl) valEl.textContent=v+'%';
+      if(persist){ try{ localStorage.setItem(KEY,String(v)); }catch(e){} }
+    }
+    var saved=42;
+    try{ var raw=localStorage.getItem(KEY); if(raw!==null) saved=clamp(raw); }catch(e){}
+    applyAlpha(saved,false);
+    if(inp){
+      inp.addEventListener('input',function(){ applyAlpha(this.value,true); });
+      inp.addEventListener('change',function(){ applyAlpha(this.value,true); });
+    }
+  })();
+
+  /* v5.10.1 顶部快捷胶囊溢出右箭头提示 */
+  function updateHqOverflowArrow(){
+    var track=$('hqTrack'), arrow=$('hqMoreArrow'), bar=$('homeQuickBar');
+    if(!track||!arrow) return;
+    if(bar&&bar.hidden){ arrow.hidden=true; return; }
+    var remain=(track.scrollWidth||0)-(track.clientWidth||0)-(track.scrollLeft||0);
+    arrow.hidden=!(remain>8);
+  }
+  window.__updateHqOverflowArrow=updateHqOverflowArrow;
+  if($('hqTrack')){
+    $('hqTrack').addEventListener('scroll',updateHqOverflowArrow,{passive:true});
+  }
+  if($('hqMoreArrow')){
+    $('hqMoreArrow').addEventListener('click',function(){
+      var t=$('hqTrack'); if(!t) return;
+      try{ t.scrollBy({left:160,behavior:'smooth'}); }catch(e){ t.scrollLeft=(t.scrollLeft||0)+160; }
+      setTimeout(updateHqOverflowArrow,260);
+    });
+  }
+  window.addEventListener('resize',updateHqOverflowArrow,{passive:true});
+
 
   if($('hqDismiss')) $('hqDismiss').addEventListener('click',function(){
     try{ localStorage.setItem(HQ_INTRO_KEY,'1'); }catch(e){}
@@ -3912,7 +3958,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.9.3'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.10.1'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -5973,9 +6019,17 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.9.3';
-  var VER_LABEL='5.9.3';
-  var VERLOG=[{"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}, {"v": "5.9.1", "t": "分段按钮跟随主题配色", "d": "2026-12-07", "pts": ["【串色修复】记账页「支出 / 收入 / 调整」三个分段按钮的底色原本写死成粉色 #FDF3F3，切到茶、蓝、鼠尾草等主题后仍是粉底，和整体配色打架。", "【跟随主题】底色改为按当前主色混合生成，深浅主题、全部配色方案下都统一。"]}, {"v": "5.9.0", "t": "教程聚光顺滑、弹窗贴合视口与版本号纠正", "d": "2026-12-07", "pts": ["【教程聚光顺滑】新手教程的聚光孔改用 rAF 补间滑动，四块遮罩去掉全屏 backdrop-filter 模糊，滚动跟手不再掉帧。", "【教程卡不瞬移】教程卡在目标贴近底部时的上下位切换改为 bottom 补间，不再瞬间跳位。", "【弹窗不出窗】所有居中弹窗锁定 visualViewport 的高度与偏移，键盘弹起时自动收缩并让出安全区；卡片超高改为内部滚动，不再被裁出屏幕。", "【版本号纠正】修复「关于 → 协议与版本记录」仍显示 v5.6.0 的常量漏改，胶囊与「当前」现在跟随真实版本。"]}, {"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]}, {"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]}, {"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}, {"v": "5.6.0", "t": "桌面专属工作台：主账本 + 侧栏指标 + 四列看板", "d": "2026-12-06", "pts": ["【桌面主界面重构】≥1280px 改为主账本 + 右侧「本月可用 / 本周概览」双卡；下方账户余额、支出构成、本月洞察、冷静期四列并排；月度胶囊与桌面快捷键二列，月报全宽。", "【消除长条看板】账本固定为 540px 工作区高度，流水在卡片内滚动；右侧指标卡不再被拉成长条，首屏卡片底边对齐。", "【桌面快捷键】新增桌面专属快捷键卡，汇总 N 记账、/ 搜索、⌘K / Ctrl+K 账房、Ctrl+V 贴图和双击改账。", "【教程适配】第三步洞察改为定位新的「本月可用」卡；桌面教程卡回到屏幕底部居中，避免压住加宽后的主账本。"]}];
+  var VER='5.10.1';
+  var VER_LABEL='5.10.1';
+  var VERLOG=[{"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]},
+{"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]},
+{"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]},
+{"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]},
+{"v": "5.9.1", "t": "分段按钮跟随主题配色", "d": "2026-12-07", "pts": ["【串色修复】记账页「支出 / 收入 / 调整」三个分段按钮的底色原本写死成粉色 #FDF3F3，切到茶、蓝、鼠尾草等主题后仍是粉底，和整体配色打架。", "【跟随主题】底色改为按当前主色混合生成，深浅主题、全部配色方案下都统一。"]},
+{"v": "5.9.0", "t": "教程聚光顺滑、弹窗贴合视口与版本号纠正", "d": "2026-12-07", "pts": ["【教程聚光顺滑】新手教程的聚光孔改用 rAF 补间滑动，四块遮罩去掉全屏 backdrop-filter 模糊，滚动跟手不再掉帧。", "【教程卡不瞬移】教程卡在目标贴近底部时的上下位切换改为 bottom 补间，不再瞬间跳位。", "【弹窗不出窗】所有居中弹窗锁定 visualViewport 的高度与偏移，键盘弹起时自动收缩并让出安全区；卡片超高改为内部滚动，不再被裁出屏幕。", "【版本号纠正】修复「关于 → 协议与版本记录」仍显示 v5.6.0 的常量漏改，胶囊与「当前」现在跟随真实版本。"]},
+{"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]},
+{"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]},
+{"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -6018,7 +6072,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.9.3/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.10.1/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');

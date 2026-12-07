@@ -33,11 +33,12 @@ def main():
     if not versions:
         print("assets 下没有版本目录")
         return 1
-    ver = versions[-1]                      # 例如 v5.9.2
-    num = ver[1:]                           # 例如 5.9.2
+    ver = versions[-1]                      # 例如 v5.9.1
+    num = ver[1:]                           # 例如 5.9.1
 
     # 1) index.html：资源路径、data-ver、vVer、vCur
-    index_html = open(os.path.join(root, "index.html"), encoding="utf-8").read()
+    index_path = os.path.join(root, "index.html")
+    index_html = open(index_path, encoding="utf-8").read()
     stale_paths = sorted(set(re.findall(r"assets/(v[0-9.]+)/", index_html)))
     if stale_paths != [ver]:
         fail(errors, "index.html 引用的资源目录为 %s，应为 %s" % (stale_paths, ver))
@@ -73,6 +74,33 @@ def main():
         fail(errors, "changelog.json 为空")
     elif cl[0].get("v") != num:
         fail(errors, "changelog.json 首条版本是 %s，应为 %s" % (cl[0].get("v"), num))
+
+    # 4b) 首帧默认主题：head 内联脚本的兜底键必须与 theme.js 的默认色对应
+    theme = open(os.path.join(assets_dir, ver, "lib", "theme.js"), encoding="utf-8").read()
+    default_hex = re.search(r"ACCENT_DEFAULT\s*=\s*'([#0-9a-fA-F]+)'", theme)
+    presets = re.findall(r"\['([^']+)',\s*'(#[0-9a-fA-F]{6})',\s*'([a-z]+)'", theme)
+    first_key = re.search(r"map\[ac\]\s*\|\|\s*'([a-z]+)'", index_html)
+    if not default_hex or not presets:
+        fail(errors, "theme.js 里找不到 ACCENT_DEFAULT / ACCENT_PRESETS，无法核对首帧默认主题")
+    elif not first_key:
+        fail(errors, "index.html 内联脚本缺少首帧默认主题兜底键（map[ac]||'xxx'）")
+    else:
+        want = next((k for _n, h, k in presets if h.lower() == default_hex.group(1).lower()), None)
+        if want and first_key.group(1) != want:
+            fail(errors, "index.html 首帧默认主题是 %s，应为 %s（与 theme.js 的 ACCENT_DEFAULT 对齐）"
+                 % (first_key.group(1), want))
+
+    # 4c) 测试不得写死版本目录（写死则每次升版必断）
+    tests_dir = os.path.join(root, "tests")
+    if os.path.isdir(tests_dir):
+        for name in sorted(os.listdir(tests_dir)):
+            if not name.endswith(".js"):
+                continue
+            body = open(os.path.join(tests_dir, name), encoding="utf-8").read()
+            hard = re.findall(r"assets/(v[0-9.]+)/", body)
+            if hard:
+                fail(errors, "tests/%s 写死了资源版本目录 %s，请改为跟随 assets/ 下唯一版本" % (name, ", ".join(sorted(set(hard)))))
+                break
 
     # 5) README / CHANGELOG 标题
     readme = open(os.path.join(root, "README.md"), encoding="utf-8").read()

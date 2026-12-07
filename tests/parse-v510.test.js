@@ -1,7 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const catalog = require('../assets/v5.9.3/lib/catalog.js');
-const parserFactory = require('../assets/v5.9.3/lib/parse.js');
+const fs = require('node:fs');
+const path = require('node:path');
+// 资源目录跟随 assets/ 下唯一版本目录，升版不再改测试
+const ADIR = path.join(__dirname, '..', 'assets');
+const VDIR = path.join(ADIR, fs.readdirSync(ADIR).filter(d => d.startsWith('v')).sort().pop());
+const LIB = (n) => path.join(VDIR, 'lib', n);
+const catalog = require(LIB('catalog.js'));
+const parserFactory = require(LIB('parse.js'));
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
