@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const catalog = require('../assets/v5.8.0/lib/catalog.js');
-const parserFactory = require('../assets/v5.8.0/lib/parse.js');
+const catalog = require('../assets/v5.9.0/lib/catalog.js');
+const parserFactory = require('../assets/v5.9.0/lib/parse.js');
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }

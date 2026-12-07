@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Backup = require('../assets/v5.8.0/lib/backup.js');
+const Backup = require('../assets/v5.9.0/lib/backup.js');
 
 test('现代 JSON 恢复保留自定义账户、合账来源与完整标签', () => {
   const legacy = {

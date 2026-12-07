@@ -748,9 +748,11 @@ html[data-theme="dark"] .app-dock{
 /* 4. 弹窗严格锁定当前视口居中（彻底修复列表滚到底部时修改弹窗跑去页面顶部） */
 .wipe-modal{
   position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;
-  height:100vh!important;height:100dvh!important;
+  top:var(--vvtop,0px)!important;bottom:auto!important;
+  height:100vh!important;height:var(--vvh,100dvh)!important;
   z-index:140!important;overflow:hidden!important;
 }
+.wipe-card{max-height:100%!important;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .legal-modal{z-index:165!important}
 .consent-modal{z-index:155!important}
 body.modal-open{overflow:hidden!important}
@@ -1004,7 +1006,7 @@ h2.sec{font-size:calc(13.5px * var(--fs))!important;font-weight:700!important;co
 /* v5.0.2 笔笔攒管理弹窗样式 */
 .bbz-mgr-row{margin-top:10px;display:flex}
 .bbz-mgr-row .bkbtn{width:100%;font-size:calc(12.5px * var(--fs))}
-.bbz-card{max-width:420px;max-height:84vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.bbz-card{max-width:420px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .bbz-sec{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .bbz-sec:first-of-type{margin-top:8px;padding-top:10px}
 .bbz-sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
@@ -1106,7 +1108,7 @@ h2.sec{font-size:calc(13.5px * var(--fs))!important;font-weight:700!important;co
 .csec-pill:hover,.csec-pill:active{border-color:var(--rose-line);background:var(--rose-soft);color:var(--rose-deep)}
 .csec-pill em{font-style:normal;font-size:calc(10px * var(--fs));padding:1px 5px;border-radius:999px;background:var(--line-2);color:var(--muted)}
 .csec-pill.on em{background:var(--good-soft);color:var(--good);font-weight:600}
-.sec-card{max-width:410px;max-height:84vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sec-card{max-width:410px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .sec-pane[hidden]{display:none}
 .sec-desc{margin:4px 0 10px;font-size:calc(12px * var(--fs));line-height:1.6;color:var(--muted)}
 .sec-block{margin-top:10px;padding:11px 12px;border:1px solid var(--line-2);border-radius:12px;background:color-mix(in srgb,var(--rose) 2%,var(--sheet))}
@@ -1488,12 +1490,15 @@ html[data-theme="dark"] .card{
 .wipe-actions{padding-top:0}
 
 /* 新手教程：四块遮罩形成真正的聚焦孔，教程卡永不被动画位移带跑 */
-.tour-shade{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}
+/* v5.9.0 新手教程：单层遮罩 + 四块哑光面板（去掉全屏 backdrop-filter，滚动不再掉帧） */
+.tour-shade{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .3s cubic-bezier(.32,.72,0,1)}
+.tour-shade.on{opacity:1}
 .tour-shade[hidden]{display:none}
-.tour-shade i{position:absolute;display:block;background:rgba(12,7,10,.56);-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
-html[data-theme="light"] .tour-shade i{background:rgba(52,32,40,.42)}
-.tour-box{left:0!important;right:0!important;margin-left:auto!important;margin-right:auto!important;transform:none!important;z-index:90}
-.tour-box.tour-top{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto!important}
+.tour-shade i{position:absolute;display:block;background:rgba(12,7,10,.56);contain:strict;will-change:left,top,width,height}
+html[data-theme="light"] .tour-shade i{background:rgba(52,32,40,.44)}
+.tour-box{left:0!important;right:0!important;margin-left:auto!important;margin-right:auto!important;transform:none!important;z-index:90;animation:none}
+/* 教程卡位置由脚本计算 bottom，切换上下位时平滑过渡 */
+.tour-box{transition:bottom .38s cubic-bezier(.32,.72,0,1)}
 .tour-card{background:color-mix(in srgb,var(--sheet-hi) 92%,transparent)!important;-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%)}
 @media (min-width:1920px){
   .tour-box{left:24px!important;right:auto!important;margin:0!important}

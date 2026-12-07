@@ -2321,6 +2321,7 @@ function bindAI(){
     if(kb<40) kb=0;
     document.documentElement.style.setProperty('--kb',Math.round(kb)+'px');
     document.documentElement.style.setProperty('--vvh',Math.round(vv.height)+'px');
+    document.documentElement.style.setProperty('--vvtop',Math.round(Math.max(0,vv.offsetTop||0))+'px');
     if(document.body) document.body.classList.toggle('kb-open',kb>40);
     var ae=document.activeElement;
     if(ae&&(ae.id==='aiKey'||ae.id==='bkTxt'||ae.id==='cloudUser'||ae.id==='cloudPass')) keepInView(ae);
@@ -2337,7 +2338,18 @@ function bindAI(){
   if(window.visualViewport){
     window.visualViewport.addEventListener('resize',onVP);
     window.visualViewport.addEventListener('scroll',onVP);
+    syncVP();
   }
+  /* v5.9.0：弹窗内输入框聚焦时，等键盘把可视区压缩后再居中，避免输入框被键盘挡住 */
+  document.addEventListener('focusin',function(e){
+    var t=e.target;
+    if(!t||!t.closest||!t.closest('.wipe-card')) return;
+    if(t.tagName!=='INPUT'&&t.tagName!=='TEXTAREA') return;
+    setTimeout(function(){
+      if(!t.offsetParent) return;
+      try{ t.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_e){ try{ t.scrollIntoView(); }catch(__e){} }
+    },320);
+  });
   /* 下拉收起：按住头部往下拖，超过 90px 松手即合上 */
   (function(){
     var sheet=$('aiDrawer'), head=document.querySelector('.sheet-head');
@@ -3140,7 +3152,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.8.0/lib/sync.js';
+      s.src='assets/v5.9.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3900,7 +3912,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.8.0'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.9.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -4380,30 +4392,100 @@ function bindAI(){
         shade.innerHTML='<i></i><i></i><i></i><i></i>';
         document.body.appendChild(shade);
       }
-      shade.hidden=false;
+      if(shade.hidden){
+        shade.hidden=false;
+        requestAnimationFrame(function(){ if(shade) shade.classList.add('on'); });
+      }else if(!shade.classList.contains('on')){
+        requestAnimationFrame(function(){ if(shade) shade.classList.add('on'); });
+      }
       return shade;
     }
-    function hideShade(){ if(shade) shade.hidden=true; }
-    function updateSpotlight(){
-      if(!activeHl||!box||box.hidden){ hideShade(); return; }
-      var r=activeHl.getBoundingClientRect();
+    function hideShade(){
+      if(!shade) return;
+      shade.classList.remove('on');
+      setTimeout(function(){ if(shade&&!shade.classList.contains('on')) shade.hidden=true; },260);
+    }
+    /* v5.9.0：孔洞矩形用 rAF 补间，四块面板同步滑动，滚动时跟随不抖 */
+    var _spotCur={l:0,t:0,r:0,b:0}, _spotFrom=null, _spotTo=null, _spotT0=0, _spotRAF=0, _spotTween=0;
+    function paintSpot(g){
       var vw=window.innerWidth||0, vh=window.innerHeight||0;
-      if(!vw||!vh||r.bottom<0||r.top>vh){ hideShade(); return; }
-      var pad=8;
-      var l=Math.max(0,r.left-pad), t=Math.max(0,r.top-pad);
-      var rr=Math.min(vw,r.right+pad), bb=Math.min(vh,r.bottom+pad);
       var s=ensureShade(), p=s.children;
+      var t=Math.max(0,Math.min(vh,g.t)), bb=Math.max(0,Math.min(vh,g.b));
+      var l=Math.max(0,Math.min(vw,g.l)), rr=Math.max(0,Math.min(vw,g.r));
       p[0].style.cssText='left:0;top:0;width:100%;height:'+t+'px';
       p[1].style.cssText='left:0;top:'+bb+'px;width:100%;height:'+Math.max(0,vh-bb)+'px';
       p[2].style.cssText='left:0;top:'+t+'px;width:'+l+'px;height:'+Math.max(0,bb-t)+'px';
       p[3].style.cssText='left:'+rr+'px;top:'+t+'px;width:'+Math.max(0,vw-rr)+'px;height:'+Math.max(0,bb-t)+'px';
-      /* 目标靠近底部时把教程卡抬到顶部，避免挡住正在介绍的区域 */
-      box.classList.toggle('tour-top', r.bottom>vh-88 && r.top>96);
+      _spotCur={l:l,t:t,r:rr,b:bb};
+    }
+    function geomOf(r){
+      var vw=window.innerWidth||0, vh=window.innerHeight||0;
+      if(!vw||!vh||r.bottom<0||r.top>vh) return null;
+      var pad=8;
+      return {l:Math.max(0,r.left-pad), t:Math.max(0,r.top-pad), r:Math.min(vw,r.right+pad), b:Math.min(vh,r.bottom+pad)};
+    }
+    function updateSpotlight(animate){
+      if(!activeHl||!box||box.hidden){ hideShade(); return; }
+      var rect=activeHl.getBoundingClientRect();
+      var g=geomOf(rect);
+      if(!g){ hideShade(); return; }
+      if(animate&&_spotCur.r>_spotCur.l&&_spotCur.b>_spotCur.t){
+        if(_spotRAF){ cancelAnimationFrame(_spotRAF); _spotRAF=0; }
+        _spotFrom={l:_spotCur.l,t:_spotCur.t,r:_spotCur.r,b:_spotCur.b}; _spotTo=g;
+        _spotT0=(window.performance&&performance.now)?performance.now():Date.now(); _spotTween=340;
+        paintSpot(_spotFrom); /* 先同步画出起点，避免掉帧时遮罩空白 */
+        function step(now){
+          var k=Math.min(1,(now-_spotT0)/_spotTween);
+          var e=1-Math.pow(1-k,3);
+          paintSpot({
+            l:_spotFrom.l+(_spotTo.l-_spotFrom.l)*e,
+            t:_spotFrom.t+(_spotTo.t-_spotFrom.t)*e,
+            r:_spotFrom.r+(_spotTo.r-_spotFrom.r)*e,
+            b:_spotFrom.b+(_spotTo.b-_spotFrom.b)*e
+          });
+          if(k<1){ _spotRAF=requestAnimationFrame(step); }else{ _spotRAF=0; _spotFrom=null; }
+        }
+        _spotRAF=requestAnimationFrame(step);
+      }else{
+        if(_spotRAF){ cancelAnimationFrame(_spotRAF); _spotRAF=0; _spotFrom=null; }
+        paintSpot(g);
+      }
+      placeTourBox(rect);
     }
     var _spotRaf=0;
     function scheduleSpotlight(){
       if(_spotRaf) return;
-      _spotRaf=requestAnimationFrame(function(){ _spotRaf=0; updateSpotlight(); });
+      _spotRaf=requestAnimationFrame(function(){ _spotRaf=0; updateSpotlight(false); });
+    }
+    /* 教程卡上下位切换改为补间 bottom，避免瞬间跳位 */
+    var _baseBottom=0, _safeTop=-1, _lastBottom='', _cardH=0;
+    function measureChrome(){
+      _baseBottom=0;
+      if(!box) return;
+      var prevTop=box.style.top, prevBottom=box.style.bottom;
+      box.style.top='auto'; box.style.bottom='';
+      var b=parseFloat(getComputedStyle(box).bottom);
+      box.style.top=prevTop; box.style.bottom=prevBottom;
+      _baseBottom=isFinite(b)?b:88;
+      _cardH=box.offsetHeight||0;
+      if(_safeTop<0){
+        var probe=document.createElement('div');
+        probe.style.cssText='position:fixed;left:-100px;top:env(safe-area-inset-top,0px);width:1px;height:1px;pointer-events:none';
+        document.body.appendChild(probe);
+        _safeTop=probe.getBoundingClientRect().top||0;
+        document.body.removeChild(probe);
+      }
+    }
+    function baseBottom(){ if(!_baseBottom) measureChrome(); return _baseBottom||88; }
+    function placeTourBox(r){
+      if(!box||box.hidden||!r) return;
+      var vh=window.innerHeight||0;
+      var cardH=_cardH||box.offsetHeight||0;
+      if(_safeTop<0) measureChrome();
+      var wantTop=(r.bottom>vh-96&&r.top>110);
+      var b=wantTop?Math.max(10, vh-cardH-12-(_safeTop>0?_safeTop:0)):baseBottom();
+      var v=Math.round(b)+'px';
+      if(v!==_lastBottom){ box.style.bottom=v; _lastBottom=v; }
     }
     function clearHl(){
       if(activeHl){ activeHl.classList.remove('tour-hl'); activeHl=null; }
@@ -4432,21 +4514,31 @@ function bindAI(){
       if(prevBtn) prevBtn.hidden=(stepIdx===0);
       if(nextBtn) nextBtn.textContent=(stepIdx===STEPS.length-1)?'开始记账':'下一步';
       if(box) box.hidden=false;
-      setTimeout(function(){
+      measureChrome(); _lastBottom='';
+      function locate(doScroll){
         var target=st.selector?document.querySelector(st.selector):null;
-        if(target&&target.getBoundingClientRect().height<12){
-          target=target.closest('.board,.report,.csec,.card')||target;
-        }
         if(target){
-          target.classList.add('tour-hl');
-          activeHl=target;
-          var block=(target.getBoundingClientRect().height>window.innerHeight*0.6)?'start':'center';
-          try{ target.scrollIntoView({behavior:'smooth',block:block}); }catch(e){}
-          setTimeout(updateSpotlight,420);
-          setTimeout(updateSpotlight,760);
+          var tr=target.getBoundingClientRect();
+          if(tr.height<12||tr.width<12){
+            target=target.closest('.board,.report,.csec,.card,.dock,.fab')||document.querySelector('.dock')||target;
+          }
         }
-        if(box){ try{ box.focus({preventScroll:true}); }catch(e){ try{ box.focus(); }catch(_e){} } }
-      },120);
+        if(!target) return null;
+        if(activeHl&&activeHl!==target) activeHl.classList.remove('tour-hl');
+        target.classList.add('tour-hl');
+        activeHl=target;
+        var r=target.getBoundingClientRect();
+        /* 目标可能在首屏之外：先滚进视口，再由 scroll 监听逐帧补画聚光孔 */
+        if(doScroll){
+          var block=(r.height>(window.innerHeight||0)*0.6)?'start':'center';
+          try{ target.scrollIntoView({behavior:'smooth',block:block}); }catch(e){}
+        }
+        placeTourBox(r);
+        updateSpotlight(true);
+        return target;
+      }
+      locate(true);
+      requestAnimationFrame(function(){ locate(false); });
     }
     function finishTour(backToBook){
       clearHl();
@@ -4481,7 +4573,11 @@ function bindAI(){
     });
     paintLaunchPill();
     document.addEventListener('scroll',scheduleSpotlight,true);
-    window.addEventListener('resize',scheduleSpotlight);
+    window.addEventListener('resize',function(){
+      _baseBottom=0; _safeTop=-1; _lastBottom='';
+      scheduleSpotlight();
+      if(activeHl&&box&&!box.hidden) placeTourBox(activeHl.getBoundingClientRect());
+    });
   })();
 
   /* ==================== v5.0 RC1: 《用户协议》与《隐私政策》 ==================== */
@@ -5877,9 +5973,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.6.0';
-  var VER_LABEL='5.6.0';
-  var VERLOG=[{"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]}, {"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]}, {"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}, {"v": "5.6.0", "t": "桌面专属工作台：主账本 + 侧栏指标 + 四列看板", "d": "2026-12-06", "pts": ["【桌面主界面重构】≥1280px 改为主账本 + 右侧「本月可用 / 本周概览」双卡；下方账户余额、支出构成、本月洞察、冷静期四列并排；月度胶囊与桌面快捷键二列，月报全宽。", "【消除长条看板】账本固定为 540px 工作区高度，流水在卡片内滚动；右侧指标卡不再被拉成长条，首屏卡片底边对齐。", "【桌面快捷键】新增桌面专属快捷键卡，汇总 N 记账、/ 搜索、⌘K / Ctrl+K 账房、Ctrl+V 贴图和双击改账。", "【教程适配】第三步洞察改为定位新的「本月可用」卡；桌面教程卡回到屏幕底部居中，避免压住加宽后的主账本。"]}, {"v": "5.5.0", "t": "全设备自适应重构：大屏原生布局、键鼠快捷键与分设备新手教程", "d": "2026-12-06", "pts": ["【电脑大屏原生布局】桌面端导航自动升级为顶部居中液态玻璃栏，设置页升级为左右双栏侧边导航，账房升级为右侧滑出边栏，不再像拉宽的手机页面。", "【键鼠操作更跟手】电脑端鼠标悬停流水直接显示「改」按钮并支持双击改账；修复中文输入法候选回车误提交问题；新增 / 快速搜索、⌘K / Ctrl+K 呼出账房、密钥框回车直存，并修复桌面端点击「洞察」无响应。", "【分设备新手教程】新手教程自动识别手机、平板与电脑，分别给出贴合触屏手势或键鼠快捷键的引导文案。"]}, {"v": "5.4.2", "t": "教程桌面定位与长目标滚动微调", "d": "2026-12-06", "pts": ["【桌面定位】教程卡只在 1920px 以上宽屏固定在左侧留白区（360px），1366 / 1440 等常见笔记本恢复底部居中，避免压住账本内容。", "【长目标滚动】教程第三步洞察栏超过一屏时，滚动后保留 18px 顶部呼吸位，标题和卡片边缘不再贴住视口顶部。"]}, {"v": "5.4.1", "t": "深浅模式迁入设置、账房即改即用与版本日期校对", "d": "2026-12-06", "pts": ["【设置内切深浅模式】在「设置 → 常规 → 外观与主题」新增「跟随系统 / 浅色 / 深色」切换，与账房顶栏实时联动。", "【账房即改即用】模型选择、慢思考、账房性格与自定义人设改为点选/输入即刻生效保存；DeepSeek 密钥右侧提供独立「保存」按钮，不再需要滚到底部点保存。", "【版本日期校对】修正历史更新记录中 v5.1.1 / v5.2.0 的日期倒挂问题，后续按标准语义化版本号（主.次.修订）迭代。", "【教程展示修复】修正新手教程卡片被主内容层遮挡、第三步洞察高亮缺失；微信/QQ 首次进入时先展示浏览器提示，关闭后自动接上教程，避免底部卡片重叠。"]}, {"v": "5.4.0", "t": "新手分步教程、设置五分栏整理与微信/QQ 底部直弹引导", "d": "2026-12-06", "pts": ["【微信/QQ 浏览器直弹提示】微信与 QQ 内置浏览器不再显示顶部横幅，改为直接在底部弹出引导卡片，支持「×」本次关闭或「不再提醒」。", "【新手分步教程】新增 5 步自动切页新手教程，用大白话介绍记账、改账、洞察、账房与云端防丢，完成或关闭后不再弹出，随时可在「设置 → 关于」重看。", "【设置五分栏更清爽】设置页细分为「常规 / 记账 / 账房 / 账户 / 关于」，云同步与共享合账归入「账户」，协议、版本记录、GitHub 开源仓库与新手教程归入「关于」。"]}, {"v": "5.3.0", "t": "账号二级验证、密码修改迁移与账房跳转修复", "d": "2026-12-06", "pts": ["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。", "【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。", "【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。", "【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]}];
+  var VER='5.9.0';
+  var VER_LABEL='5.9.0';
+  var VERLOG=[{"v": "5.9.0", "t": "教程聚光顺滑、弹窗贴合视口与版本号纠正", "d": "2026-12-07", "pts": ["【教程聚光顺滑】新手教程的聚光孔改用 rAF 补间滑动，四块遮罩去掉全屏 backdrop-filter 模糊，滚动跟手不再掉帧。", "【教程卡不瞬移】教程卡在目标贴近底部时的上下位切换改为 bottom 补间，不再瞬间跳位。", "【弹窗不出窗】所有居中弹窗锁定 visualViewport 的高度与偏移，键盘弹起时自动收缩并让出安全区；卡片超高改为内部滚动，不再被裁出屏幕。", "【版本号纠正】修复「关于 → 协议与版本记录」仍显示 v5.6.0 的常量漏改，胶囊与「当前」现在跟随真实版本。"]},{"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]}, {"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]}, {"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}, {"v": "5.6.0", "t": "桌面专属工作台：主账本 + 侧栏指标 + 四列看板", "d": "2026-12-06", "pts": ["【桌面主界面重构】≥1280px 改为主账本 + 右侧「本月可用 / 本周概览」双卡；下方账户余额、支出构成、本月洞察、冷静期四列并排；月度胶囊与桌面快捷键二列，月报全宽。", "【消除长条看板】账本固定为 540px 工作区高度，流水在卡片内滚动；右侧指标卡不再被拉成长条，首屏卡片底边对齐。", "【桌面快捷键】新增桌面专属快捷键卡，汇总 N 记账、/ 搜索、⌘K / Ctrl+K 账房、Ctrl+V 贴图和双击改账。", "【教程适配】第三步洞察改为定位新的「本月可用」卡；桌面教程卡回到屏幕底部居中，避免压住加宽后的主账本。"]}, {"v": "5.5.0", "t": "全设备自适应重构：大屏原生布局、键鼠快捷键与分设备新手教程", "d": "2026-12-06", "pts": ["【电脑大屏原生布局】桌面端导航自动升级为顶部居中液态玻璃栏，设置页升级为左右双栏侧边导航，账房升级为右侧滑出边栏，不再像拉宽的手机页面。", "【键鼠操作更跟手】电脑端鼠标悬停流水直接显示「改」按钮并支持双击改账；修复中文输入法候选回车误提交问题；新增 / 快速搜索、⌘K / Ctrl+K 呼出账房、密钥框回车直存，并修复桌面端点击「洞察」无响应。", "【分设备新手教程】新手教程自动识别手机、平板与电脑，分别给出贴合触屏手势或键鼠快捷键的引导文案。"]}, {"v": "5.4.2", "t": "教程桌面定位与长目标滚动微调", "d": "2026-12-06", "pts": ["【桌面定位】教程卡只在 1920px 以上宽屏固定在左侧留白区（360px），1366 / 1440 等常见笔记本恢复底部居中，避免压住账本内容。", "【长目标滚动】教程第三步洞察栏超过一屏时，滚动后保留 18px 顶部呼吸位，标题和卡片边缘不再贴住视口顶部。"]}, {"v": "5.4.1", "t": "深浅模式迁入设置、账房即改即用与版本日期校对", "d": "2026-12-06", "pts": ["【设置内切深浅模式】在「设置 → 常规 → 外观与主题」新增「跟随系统 / 浅色 / 深色」切换，与账房顶栏实时联动。", "【账房即改即用】模型选择、慢思考、账房性格与自定义人设改为点选/输入即刻生效保存；DeepSeek 密钥右侧提供独立「保存」按钮，不再需要滚到底部点保存。", "【版本日期校对】修正历史更新记录中 v5.1.1 / v5.2.0 的日期倒挂问题，后续按标准语义化版本号（主.次.修订）迭代。", "【教程展示修复】修正新手教程卡片被主内容层遮挡、第三步洞察高亮缺失；微信/QQ 首次进入时先展示浏览器提示，关闭后自动接上教程，避免底部卡片重叠。"]}, {"v": "5.4.0", "t": "新手分步教程、设置五分栏整理与微信/QQ 底部直弹引导", "d": "2026-12-06", "pts": ["【微信/QQ 浏览器直弹提示】微信与 QQ 内置浏览器不再显示顶部横幅，改为直接在底部弹出引导卡片，支持「×」本次关闭或「不再提醒」。", "【新手分步教程】新增 5 步自动切页新手教程，用大白话介绍记账、改账、洞察、账房与云端防丢，完成或关闭后不再弹出，随时可在「设置 → 关于」重看。", "【设置五分栏更清爽】设置页细分为「常规 / 记账 / 账房 / 账户 / 关于」，云同步与共享合账归入「账户」，协议、版本记录、GitHub 开源仓库与新手教程归入「关于」。"]}, {"v": "5.3.0", "t": "账号二级验证、密码修改迁移与账房跳转修复", "d": "2026-12-06", "pts": ["【账房跳转修复】点击账房内「去填密钥」跳转设置页时，自动收起账房抽屉，不再遮挡设置界面。", "【可选二级验证】云端账号新增可选二级验证，支持 Google Authenticator / Authy 等 TOTP 验证器应用与本机通行密钥（Face ID / 指纹）。", "【修改密码】支持用原密码修改云端账号密码，自动在本地用新密码重新加密并更新云端备份。", "【忘记密码注销迁移】支持保留本机完整账本一键迁移至新注册账号，并可同步注销原账号清空云端密文。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -5922,7 +6018,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.8.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.9.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');
