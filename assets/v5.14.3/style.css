@@ -2360,3 +2360,14 @@ html[data-theme="dark"] #appDock .dock-fluid{
   #appDock .dock-fluid{background:var(--rose-soft)!important;border-color:var(--rose-line)!important;box-shadow:none!important}
   .card::before,.scan-card::before{display:none!important}
 }
+
+/* ===== v5.14.3 模板：方向标记与单条删除 ===== */
+.tplitem{display:inline-flex;align-items:center;gap:1px;flex:none}
+.tplchip{padding-right:9px}
+.tplmode{font-style:normal;font-size:calc(9px * var(--fs));line-height:1.55;padding:0 4px;margin-left:5px;border-radius:5px;vertical-align:1px;font-weight:600}
+.tplmode.exp{color:var(--rose-deep);background:var(--rose-soft)}
+.tplmode.inc{color:#3F6B52;background:var(--good-soft)}
+.tpldel{flex:none;width:22px;min-height:44px;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:calc(14px * var(--fs));line-height:1;cursor:pointer;border-radius:50%;opacity:.62;transition:opacity .16s,color .16s,background .16s}
+.tpldel:hover,.tpldel:focus-visible{opacity:1;color:var(--rose-deep);background:var(--rose-soft)}
+.tpldel:active{transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){.tpldel{transition:none}}
