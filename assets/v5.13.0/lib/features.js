@@ -197,7 +197,7 @@ function create(ctx){
       history.replaceState(null,'',cleanUrl);
     }catch(e){}
     if(addRaw){
-      ctx.addQuickEntry(addRaw);
+      ctx.addQuickEntry(addRaw,false,null,{trustType:true});
     }
     if(wishRaw){
       addWish(wishRaw,false);
@@ -415,6 +415,30 @@ function create(ctx){
     if(body) body.innerHTML='<div class="scan-loading">'+esc(msg)+'</div>';
   }
 
+  /* 从「支付方式」原文再判一次账户：模型常被收单机构（财付通等）带偏，
+     这里以原文里的银行/钱包关键字为准，模型结果只在原文没有线索时兜底。 */
+  var PAY_CH_RULES=[
+    {id:'wechat',re:/(微信|零钱|零钱通|wechat|wxpay)/i},
+    {id:'alipay',re:/(支付宝|余额宝|花呗|alipay)/i},
+    {id:'bank',  re:/(银行|农商|农信|信用社|村镇|储蓄卡|借记卡|信用卡|银联|尾号\s*\(?\d{3,4}\)?)/},
+    {id:'cash',  re:/(现金)/},
+    {id:'gift',  re:/(礼品卡|购物卡|储值卡)/}
+  ];
+  function chFromPayText(txt){
+    var s=String(txt||'');
+    if(!s) return '';
+    for(var i=0;i<PAY_CH_RULES.length;i++){
+      if(PAY_CH_RULES[i].re.test(s)) return PAY_CH_RULES[i].id;
+    }
+    /* 原文直接写了钱包名字（如「微信支付」已在上面命中），再退到别名表 */
+    var hit='';
+    Object.keys(CHMAP).forEach(function(k){
+      if(hit) return;
+      var al=(CHMAP[k]&&CHMAP[k].alias)||[];
+      for(var j=0;j<al.length;j++){ if(al[j].length>=2&&s.indexOf(al[j])>=0){ hit=k; break; } }
+    });
+    return hit;
+  }
   async function requestScanChunk(dataUrl,partNo,partTotal,signal,todayStr,chDesc){
     var cfg=getAICfg();
     var partNote=partTotal>1
@@ -427,8 +451,12 @@ function create(ctx){
       +'3) 零钱提现、银行卡转微信/支付宝、余额宝转入等属于内部转账，type 填 "transfer" 并填写 from 和 to 账户；'
       +'4) 账户字段仅限以下标识：'+chDesc+'，看不出则留空字符串；'
       +'5) 为每笔收支选择最准确的分类ID填入 cat。支出可用：breakfast早餐/包子/糯米饭/饭团、takeout外卖/快餐/盖饭/米饭/面、milktea奶茶/咖啡/饮料、grocery买菜/超市/水果、meal下馆子/聚餐/火锅/烧烤、snack零食/烤肠、express网购/快递、goods日用/便利店、clothes服饰鞋包、beauty美妆护肤、digital数码家电、bus公交地铁、taxi打车/油费停车、travel车票/机票、hotel酒店住宿、rent房租、utility水电燃气、phone话费宽带、doctor看病、drug买药、checkup体检、movie影音会员/订阅、game游戏、show演出展览、social社保医保、gift礼物、redpack随礼份子、party聚会、treat请客、course课程/学习、book书籍、exam考试报名、stationery文具、insurance保险、repair维修、fee手续费、interest利息、csrepay还信用账单、other其他。收入可用：salary工资、bonus奖金/红包、reimburse报销、refund退款、otherin其他收入。'
-      +'6) 仅输出纯 JSON 数组，不要 Markdown 代码块或任何解释，格式为：'
-      +'[{"date":"YYYY-MM-DD","type":"exp或inc或transfer","amount":18.5,"cat":"breakfast","ch":"wechat","from":"","to":"","title":"商品或商户简短名称"}]。'
+      +'6) 账户判断只看「支付方式 / 付款方式 / 支付渠道」那一行，并把原文照抄进 pay 字段；'
+      +'「收单机构」「商户单号」「交易单号」「商户简称」都不是付款账户，绝不能拿来判断 ch；'
+      +'7) 支付方式里出现银行字样（含农商银行、农村信用社、村镇银行、储蓄卡、借记卡、尾号）一律 ch 填 "bank"；'
+      +'出现微信 / 零钱 / 零钱通才是 "wechat"，出现支付宝 / 余额宝 / 花呗是 "alipay"，现金才是 "cash"；'
+      +'8) 仅输出纯 JSON 数组，不要 Markdown 代码块或任何解释，格式为：'
+      +'[{"date":"YYYY-MM-DD","type":"exp或inc或transfer","amount":18.5,"cat":"breakfast","ch":"bank","pay":"江西农商联合银行储蓄卡(2503)","from":"","to":"","title":"商品或商户简短名称"}]。'
       +'如图片中无日期则填 "'+todayStr+'"。'+partNote;
     var res=await fetch(getAIEndpoint(),{
       method:'POST',
@@ -481,7 +509,11 @@ function create(ctx){
         line=dtPref+prefix+title+' '+amt+(chNm?(' '+chNm):'');
       }
       var catId=fixCatId(x.cat);
-      var rec={line:line.trim(),date:dt||todayStr,type:typ,amount:amt,cat:catId,title:title,ch:x.ch||'',from:x.from||'',to:x.to||'',part:partNo};
+      var pay=String(x.pay||'');
+      var payCh=(typ==='transfer')?'':chFromPayText(pay);
+      var chId=payCh||String(x.ch||'');
+      if(typ!=='transfer'&&!CHMAP[chId]) chId='';
+      var rec={line:line.trim(),date:dt||todayStr,type:typ,amount:amt,cat:catId,title:title,ch:chId,pay:pay,from:x.from||'',to:x.to||'',part:partNo};
       var lvl=dupLevel(rec);
       rec.dup=(lvl==='strong');
       rec.dupWeak=(lvl==='weak');
@@ -797,7 +829,7 @@ function create(ctx){
         }else if(act==='buy'){
           w.status='bought'; w.doneDate=ymd(today());
           save(); renderWishes();
-          ctx.addQuickEntry(w.name+' '+w.amount);
+          ctx.addQuickEntry(w.name+' '+w.amount,false,null,{trustType:true});
         }else if(act==='del'){
           wishes.splice(idx,1);
           save(); renderWishes();
@@ -813,7 +845,7 @@ function create(ctx){
         if(!name||!isFinite(net)||Math.abs(net)<0.01) return;
         var amt=round2(Math.abs(net));
         var phrase=net>0?(name+'还我 '+amt):('还'+name+' '+amt);
-        ctx.addQuickEntry(phrase);
+        ctx.addQuickEntry(phrase,false,null,{trustType:true});
       });
     }
     /* 识图按钮（主输入栏 + 账房抽屉共用同一个 file input） */
@@ -868,7 +900,7 @@ function create(ctx){
         closeScanModal();
         if(!picked.length){ toast(skipped?'所选记录金额无法识别，请检查后再入账。':'未勾选任何记录。'); return; }
         var ok=0;
-        picked.forEach(function(p){ if(ctx.addQuickEntry(p.line,true,p.cat)) ok++; });
+        picked.forEach(function(p){ if(ctx.addQuickEntry(p.line,true,p.cat,{trustType:true})) ok++; });
         if(ok>0){ buzz(12); toast('识图入账完成，共记入 '+ok+' 笔'+(skipped?'，跳过 '+skipped+' 笔金额未识别':'')+'。'); }
         else { toast('所选记录格式无法解析，请检查金额。'); }
       });
@@ -955,7 +987,8 @@ function create(ctx){
     handleUrlParams:handleUrlParams,
     addWish:addWish,
     scanReceiptFile:scanReceiptFile,
-    parseWishInput:parseWishInput,parseScanJson:parseScanJson,addJar:addJar,renderJars:renderJars,openPosterModal:openPosterModal
+    parseWishInput:parseWishInput,parseScanJson:parseScanJson,addJar:addJar,renderJars:renderJars,openPosterModal:openPosterModal,
+    chFromPayText:chFromPayText,PAY_CH_RULES:PAY_CH_RULES
   };
 }
 return {create:create};

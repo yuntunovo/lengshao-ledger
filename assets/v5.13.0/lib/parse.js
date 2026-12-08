@@ -305,7 +305,17 @@ function parseText(text){
   if(!catId&&type!=='inc'){
     CAT_TREE.forEach(function(pp){
       if(catId) return;
-      if(rest.indexOf(pp.name)>=0){ catId=pp.dfl; catWord=pp.name; }
+      if(rest.indexOf(pp.name)>=0){ catId=pp.dfl; catWord=pp.name; catStrong=false; }
+    });
+  }
+  /* 再退一层：大类口语别名（餐饮/购物/出行/居家/教育/医疗/人情/旅游…），
+     对应「先说大类再补备注」的写法；命中只用来定性，不留进备注。 */
+  if(!catId&&type!=='inc'&&C.PARENT_ALIAS){
+    C.PARENT_ALIAS.forEach(function(pp){
+      if(catId) return;
+      var w='';
+      pp.words.forEach(function(x){ if(!w&&rest.indexOf(x)>=0) w=x; });
+      if(w){ catId=pp.dfl; catWord=w; catStrong=false; }
     });
   }
   if(!catId&&type==='exp'&&fuelPhrase){ catId='taxi'; catWord=null; catStrong=false; }
@@ -322,16 +332,35 @@ function parseText(text){
   if(type==='adjust') adjustMode=setWord?'set':'add';
   var person='';
   if(dir){
-    var pr=rest;
-    if(catWord) pr=pr.split(catWord).join(' ');
-    INCOME_WORDS.concat(EXPENSE_WORDS).forEach(function(w){ pr=pr.split(w).join(' '); });
-    pr=pr.replace(/[借还给付找跟向的了把给]/g,' ').replace(/\s+/g,' ').trim();
-    if(pr.length>=1&&pr.length<=6) person=pr.slice(0,6);
+    /* 先按语境抓人名：「X 借我」「X 还我」「我借 X」「借给 X」「还 X」 */
+    var nmBefore=body.match(/(?:^|[^\u4e00-\u9fa5])([\u4e00-\u9fa5A-Za-z·]{1,6})\s*(?:又|今天|昨天|前天|刚才)?\s*(?:借|还)/);
+    var nmAfter=body.match(/(?:我借(?:给|了)?|借给|借|还给|还)\s*([\u4e00-\u9fa5A-Za-z·]{1,6})\s*(?=\d)/);
+    var cand=(dir==='borrow'||dir==='repay_in')?(nmBefore&&nmBefore[1]):(nmAfter&&nmAfter[1]);
+    if(!cand) cand=(nmBefore&&nmBefore[1])||(nmAfter&&nmAfter[1]);
+    person=String(cand||'');
+    /* 时间词/语气词不是人名 */
+    if(/^(今天|昨天|前天|刚才|刚刚|又|再|然后|顺便)$/.test(person)) person='';
+    if(!person){
+      var pr=rest;
+      if(catWord) pr=pr.split(catWord).join(' ');
+      INCOME_WORDS.concat(EXPENSE_WORDS).forEach(function(w){ pr=pr.split(w).join(' '); });
+      pr=pr.replace(/[借还给付找跟向的了把给]/g,' ').replace(/\s+/g,' ').trim();
+      if(pr.length>=1&&pr.length<=6) person=pr.slice(0,6);
+    }
   }
 
   if(dir==='lend'&&oweMe) person=oweMe[1];
   if(dir==='borrow'&&iOwe) person=iOwe[1];
   person=String(person||'').replace(/[借还给付找跟向的了把给欠\s]/g,' ').replace(/\s+/g,' ').trim();
+  /* 「11 元」的元、块、钱不是人名的一部分 */
+  person=person.replace(/[元块毛角分钱款]+$/,'').replace(/^(?:元|块|钱|款)+/,'').trim();
+  /* 逐词清掉代词与时间语气词，留下的才是人名 */
+  if(person){
+    var ps=person.split(/\s+/).filter(function(w){
+      return w && !/^(我|你|您|咱|俺|自己|本人|今天|昨天|前天|刚才|刚刚|又|再|然后|顺便)$/.test(w);
+    });
+    person=ps.join(' ').slice(0,10);
+  }
   /* 「还钱」里的钱/款不是人名，别把它记成还款对象 */
   if(dir==='repay_out') person=person.replace(/^[钱款]+\s*/,'').replace(/\s*[钱款]+$/,'').trim();
   if(['我','你','他','她','它'].indexOf(person)>=0) person='';
@@ -340,14 +369,24 @@ function parseText(text){
 
   var note=rest;
   if(catWord) note=note.split(catWord).join(' ');
+  if(C.PARENT_ALIAS){
+    C.PARENT_ALIAS.forEach(function(pp){
+      pp.words.forEach(function(w){ note=note.split(w).join(' '); });
+    });
+  }
   if(person) note=note.split(person).join(' ');
-  if(dir==='lend') note='借给'+(person||'别人');
-  else if(dir==='borrow') note=(person||'别人')+'借我';
-  else if(dir==='repay_in') note=(person||'别人')+'还我';
-  else if(dir==='repay_out') note='还'+(person||'别人');
-  INCOME_WORDS.concat(EXPENSE_WORDS).forEach(function(w){ note=note.split(w).join(' '); });
-  note=note.replace(/再记一下|记一下|还有|再加|剩下|补记|[块钱]/g,' ').replace(/^加|加$/g,' ').replace(/^\s*了\s*/,'');
-  if(!(person&&person.indexOf('元')>=0)) note=note.replace(/元/g,' ');
+  var noteTpl='';
+  if(dir==='lend') noteTpl='借给'+(person||'别人');
+  else if(dir==='borrow') noteTpl=(person||'别人')+'借我';
+  else if(dir==='repay_in') noteTpl=(person||'别人')+'还我';
+  else if(dir==='repay_out') noteTpl='还'+(person||'别人');
+  /* 借贷的备注是模板拼的，别再拿「借/还」词表去洗它，否则会洗成半截人名 */
+  if(noteTpl) note=noteTpl;
+  else{
+    INCOME_WORDS.concat(EXPENSE_WORDS).forEach(function(w){ note=note.split(w).join(' '); });
+    note=note.replace(/再记一下|记一下|还有|再加|剩下|补记|[块钱]/g,' ').replace(/^加|加$/g,' ').replace(/^\s*了\s*/,'');
+    if(!(person&&person.indexOf('元')>=0)) note=note.replace(/元/g,' ');
+  }
   note=note.replace(/\s+/g,' ').trim().slice(0,14);
   if(type==='adjust') note='';
 

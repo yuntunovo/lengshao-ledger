@@ -66,6 +66,21 @@ var CAT_TREE=[
     {id:'other',name:'其他',alias:['其他','别的','杂']}
   ]}
 ];
+/* 大类口语别名：用户先说大类再补备注时（「餐饮 火锅 120」），也能落到正确分类。
+   命中的大类词只用于定性，不留在备注里。 */
+var PARENT_ALIAS=[
+  {id:'food',    dfl:'takeout', words:['食品餐饮','餐饮','吃饭','食品','吃喝','伙食','三餐','就餐']},
+  {id:'shop',    dfl:'express', words:['购物消费','购物','买东西','消费购物','逛街','剁手']},
+  {id:'traffic', dfl:'bus',     words:['出行交通','交通','出行','路费','通勤','赶路']},
+  {id:'fun',     dfl:'game',    words:['休闲娱乐','娱乐','玩乐','休闲','放松']},
+  {id:'trip',    dfl:'travel',  words:['中长途旅游','旅游','旅行','出游','度假']},
+  {id:'home',    dfl:'utility', words:['居家生活','居家','家用','家里']},
+  {id:'edu',     dfl:'book',    words:['文化教育','教育','学习','文化','上学']},
+  {id:'med',     dfl:'drug',    words:['健康医疗','医疗','健康','生病','身体']},
+  {id:'gift',    dfl:'gift',    words:['送礼人情','人情往来','人情','送礼']},
+  {id:'fin',     dfl:'fee',     words:['金融成本','金融']},
+  {id:'other',   dfl:'other',   words:['杂项','其它']}
+];
 var CATS_EXP=[], PARENTS={}, PARENT_OF={};
 CAT_TREE.forEach(function(pp){
   PARENTS[pp.id]=pp;
@@ -87,9 +102,9 @@ var CATS_INC=[
 
 /* 四个钱袋：现金加入 */
 var CH=[
-  {id:'wechat',name:'微信',alias:['微信支付','微信钱包','微信','wechat','wx'],color:'#5D7F6B',cls:'wx'},
+  {id:'wechat',name:'微信',alias:['微信支付','微信钱包','微信零钱','零钱','微信','wechat','wx'],color:'#5D7F6B',cls:'wx'},
   {id:'alipay',name:'支付宝',alias:['支付宝','alipay','余额宝'],color:'#7A87A0',cls:'ali'},
-  {id:'bank',  name:'银行卡',alias:['银行卡','储蓄卡','借记卡','银行','卡'],color:'#C25A6E',cls:'bank'},
+  {id:'bank',  name:'银行卡',alias:['银行卡','储蓄卡','借记卡','储蓄账户','银行储蓄卡','农商','农商行','农商银行','农村商业银行','农村信用社','信用社','农信','村镇银行','银行','卡'],color:'#C25A6E',cls:'bank'},
   {id:'cash',  name:'现金',alias:['现金','现钱','现钞','兜里'],color:'#B08A5E',cls:'cash'}
 ];
 
@@ -179,7 +194,7 @@ rebuildCh();
 
 return {
   CAT_TREE:CAT_TREE,CATS_EXP:CATS_EXP,PARENTS:PARENTS,PARENT_OF:PARENT_OF,CATS_INC:CATS_INC,
-  CH:CH,INCOME_WORDS:INCOME_WORDS,EXPENSE_WORDS:EXPENSE_WORDS,
+  CH:CH,INCOME_WORDS:INCOME_WORDS,EXPENSE_WORDS:EXPENSE_WORDS,PARENT_ALIAS:PARENT_ALIAS,
   CATALL:CATALL,CAT_ORDER:CAT_ORDER,CAT_CODE:CAT_CODE,CHMAP:CHMAP,
   CH_SORTED:CH_SORTED,EXP_SORTED:EXP_SORTED,INC_SORTED:INC_SORTED,BUILTIN_CH_IDS:BUILTIN_CH_IDS,addCustomChannel:addCustomChannel,removeCustomChannel:removeCustomChannel,setCustomChannels:setCustomChannels
 };
