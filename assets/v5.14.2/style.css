@@ -2284,15 +2284,14 @@ html[data-theme="dark"]{
 .edit-refund-done{margin:0;font-size:calc(11.5px * var(--fs));color:var(--good,#5D7F6B);font-weight:500}
 .edit-refund-done[hidden]{display:none}
 
-.wquota{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;padding:4px 8px;border-radius:8px;background:color-mix(in srgb,var(--rose) 4%,var(--sheet));border:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:calc(11px * var(--fs));color:var(--muted)}
-.wquota-info{min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.wquota-val{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;background:none;border:0;padding:0;font:inherit;cursor:pointer}
-.wquota-val.fixed{cursor:default}
-.wquota-acts{display:inline-flex;align-items:center;gap:4px;flex:none}
-.wqbtn{min-width:24px;height:22px;padding:0 6px;border-radius:6px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);font:inherit;font-size:calc(11px * var(--fs));font-weight:600;cursor:pointer;line-height:1}
-.wqbtn:active{transform:scale(.94)}
-.wquota-lock{font-size:calc(10.5px * var(--fs));color:var(--muted);opacity:.85}
-.wquota-inp{width:84px;height:26px;padding:0 6px;border-radius:6px;border:1px solid var(--rose);background:var(--sheet);color:var(--ink);font:inherit;font-size:calc(11.5px * var(--fs))}
+/* v5.14.2 免额收成账户名后的一枚小字，点开才变输入框，不再整行占位 */
+.wqmini{display:inline-flex;align-items:baseline;gap:2px;margin:-2px 0 -2px 4px;padding:2px 3px;border:0;border-bottom:1px dashed transparent;background:transparent;font:inherit;font-size:calc(9.5px * var(--fs));font-weight:500;color:var(--muted);line-height:1.4;vertical-align:1px;white-space:nowrap;cursor:pointer;transition:color .16s,border-color .16s}
+.wqmini b{font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.wqmini:hover{border-bottom-color:var(--rose-line);color:var(--rose-deep)}
+.wqmini.fixed{cursor:default;opacity:.78}
+.wqmini.fixed:hover{border-bottom-color:transparent;color:var(--muted)}
+.wqmini-inp{width:72px;height:26px;margin-left:5px;padding:0 5px;border:1px solid var(--rose-line);border-radius:6px;background:var(--sheet);color:var(--ink);font:inherit;font-size:calc(16px * var(--fs));font-weight:600;line-height:1.2;outline:none;vertical-align:middle}
+.wqmini-inp:focus{border-color:var(--rose);box-shadow:0 0 0 2px color-mix(in srgb,var(--rose) 10%,transparent)}
 
 .rchip{display:inline-flex;align-items:center;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:calc(10px * var(--fs));font-weight:600;color:var(--good,#5D7F6B);background:color-mix(in srgb,var(--good,#5D7F6B) 12%,transparent);vertical-align:middle}
 

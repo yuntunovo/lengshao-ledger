@@ -1029,10 +1029,8 @@ function renderWallet(){
   var s=stats(viewM);
   var b=balancesThrough(viewM);
   var frozen=bbzUpTo(viewM);
-  var bankBal=round2(b.bank||0);
   var posTotal=round2(CH.reduce(function(a,c){return a+Math.max(0,b[c.id]||0);},0));
   var editable=s.isNow;
-  var canQuickQuota=editable&&bankBal>0;
   var wq=normWithdrawQuota(state.withdrawQuota);
   var html='';
   CH.forEach(function(ch){
@@ -1048,27 +1046,27 @@ function renderWallet(){
     }
     var ftag=(ch.id==='alipay')?(frozen>0?'<button type="button" class="fzTag fzBtn" data-bbz-release="1" title="管理笔笔攒：存入、删除或转回支付宝">笔笔攒 ¥'+money(frozen)+' · 转出/管理</button>':'<button type="button" class="fzTag fzBtn" data-bbz-release="1" title="单独存入或管理笔笔攒记录">笔笔攒 · 存取</button>'):'';
     var fsub=(ch.id==='alipay'&&frozen>0)?'<div class="wsub">笔笔攒 · 冻结余额（点上方标签可转回支付宝）</div>':'';
-    var qhtml='';
+    /* 免额只做账户名后的一枚小字：不占整行、不挡流水；点它即可在本页直接改 */
+    var qchip='';
     if(ch.id==='wechat'||ch.id==='alipay'){
       var qv=wq[ch.id]||0;
       var minF=(CALC.WITHDRAW_FEE_CFG&&CALC.WITHDRAW_FEE_CFG.minFee&&CALC.WITHDRAW_FEE_CFG.minFee[ch.id])||'';
       var feeRatePct=(CALC.WITHDRAW_FEE_CFG&&CALC.WITHDRAW_FEE_CFG.rate*100).toFixed(1).replace(/\.0$/,'');
-      var qValHtml=canQuickQuota
-        ?(editingQuota===ch.id
-          ?'<input class="wquota-inp" type="number" inputmode="decimal" step="1" min="0" value="'+qv+'" data-qedit="'+ch.id+'">'
-          :'<button type="button" class="wquota-val" data-qtap="'+ch.id+'" title="点击直接输入免费提现额度">¥'+money(qv)+'</button>')
-        :'<span class="wquota-val fixed">¥'+money(qv)+'</span>';
-      var qRight=canQuickQuota
-        ?'<span class="wquota-acts"><button type="button" class="wqbtn" data-qstep="'+(-WQ_STEP)+'" data-qch="'+ch.id+'" aria-label="减少'+WQ_STEP+'免费额度">−'+WQ_STEP+'</button><button type="button" class="wqbtn" data-qstep="'+WQ_STEP+'" data-qch="'+ch.id+'" aria-label="增加'+WQ_STEP+'免费额度">+'+WQ_STEP+'</button></span>'
-        :'<span class="wquota-lock">银行卡有余额时可快捷增减</span>';
-      qhtml='<div class="wquota" title="提现到银行卡超出额度按 '+feeRatePct+'% 计费，最低 ¥'+minF+'"><span class="wquota-info">免提现额度 '+qValHtml+'</span>'+qRight+'</div>';
+      var qTip='免费提现额度；提现到银行卡超出后按 '+feeRatePct+'% 计费，最低 ¥'+minF;
+      if(editingQuota===ch.id&&editable){
+        qchip='<input class="wqmini-inp" type="number" inputmode="decimal" step="1" min="0" value="'+qv+'" data-qedit="'+ch.id+'" aria-label="'+ch.name+'免费提现额度">';
+      }else if(editable){
+        qchip='<button type="button" class="wqmini" data-qtap="'+ch.id+'" title="'+qTip+'" aria-label="修改'+ch.name+'免费提现额度">免额<b>¥'+money(qv)+'</b></button>';
+      }else{
+        qchip='<span class="wqmini fixed" title="'+qTip+'">免额<b>¥'+money(qv)+'</b></span>';
+      }
     }
     html+='<li class="wrow"><div class="wtop">'
       +'<span class="wd" style="background:'+ch.color+'"></span>'
-      +'<span class="wname">'+ch.name+ftag+'</span>'
+      +'<span class="wname">'+ch.name+ftag+qchip+'</span>'
       +'<span class="wpct">'+(p>0?Math.round(p*10)/10+'%':'—')+'</span>'
       +amt+'</div>'
-      +'<div class="wbar"><i style="width:'+Math.max(0,Math.min(100,p))+'%;background:'+ch.color+'"></i></div>'+fsub+qhtml+'</li>';
+      +'<div class="wbar"><i style="width:'+Math.max(0,Math.min(100,p))+'%;background:'+ch.color+'"></i></div>'+fsub+'</li>';
   });
   $('wallet').innerHTML=html;
   var bbzBtn=$('wallet').querySelector('[data-bbz-release]');
@@ -1101,18 +1099,7 @@ function renderWallet(){
       if(e.key==='Escape'){editingWallet=null;renderWallet();}
     });
   });
-  if(canQuickQuota){
-    Array.prototype.forEach.call($('wallet').querySelectorAll('[data-qstep]'),function(btn){
-      btn.addEventListener('click',function(){
-        var qch=btn.getAttribute('data-qch');
-        var step=parseFloat(btn.getAttribute('data-qstep'))||0;
-        state.withdrawQuota=normWithdrawQuota(state.withdrawQuota);
-        var next=round2(Math.max(0,(state.withdrawQuota[qch]||0)+step));
-        state.withdrawQuota[qch]=next;
-        save(); renderWallet(); buzz(8);
-        toast((CHMAP[qch]?CHMAP[qch].name:'')+'免费提现额度已调为 ¥'+money(next));
-      });
-    });
+  if(editable){
     Array.prototype.forEach.call($('wallet').querySelectorAll('[data-qtap]'),function(btn){
       btn.addEventListener('click',function(){
         editingWallet=null;
@@ -3568,7 +3555,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.14.1/lib/sync.js';
+      s.src='assets/v5.14.2/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -4365,7 +4352,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.14.1'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v'+VER));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -6619,9 +6606,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.14.1';
-  var VER_LABEL='5.14.1';
-  var VERLOG=[{"v": "5.14.1", "t": "退款边界、删除联动与备份关联修复", "d": "2026-12-08", "pts": ["【退款只给普通消费】「退回原渠道」只对普通支出开放：借出/还钱、提现手续费等记录不再出现退款入口，避免把还款或手续费当成消费退款。", "【删除不再留下孤儿】删除原支出会连带删除它的退款记录；删除提现手续费或提现转账会成对删除，并按这笔提现用掉的免额回补，余额不会凭空多出或少扣。", "【退款撤销真正可用】修复撤销按钮对「免额设置 / 退款 / 提现手续费」无效的问题（撤销回调缺少声明且结构不匹配），现在能正确回滚退款、手续费与免额。", "【改单保护】已有退款的账目不能再改成收入、金额不能低于已退金额；原单更换账户时，退款记录同步换到新渠道。", "【备份带走新字段】PL5 备份码新增 q 段保存免费提现额度，并用可选尾段保存退款/手续费关联；恢复后「已退款」标记、手续费联动与免额都还在，旧备份仍可正常读取。", "【AI 免额兜底】账房返回非微信/支付宝的免额结果时直接判失败，不再写入无效的 quota 账目。", "【参数集中】免额快捷步长集中为 WQ_STEP，手续费费率与最低值从 CALC.WITHDRAW_FEE_CFG 读取，减少再次漂移。"]}, {"v": "5.14.0", "t": "账单退回原渠道、微信/支付宝免费提现额度与文案自然化", "d": "2026-12-08", "pts": ["【退回原渠道】点开任意支出账目可一键全额或部分「退回原渠道」，自动生成关联退款记录、恢复原账户余额并在流水标注「已退款」，支持撤销。", "【微信/支付宝免费提现额度与自动计费】支持单独设置微信、支付宝免费提现额度（银行卡有余额时可在账户余额卡快捷 ±100 或点击修改，也可直接输入「微信免费提现余额 1000元」设定）；提现到银行卡优先扣免额，超出按 0.1% 自动计手续费（微信最低 ¥0.01、支付宝最低 ¥0.10）并支持整笔撤销。", "【洞察文案与界面精简】重写日均可用与支出结构文案，按真实金额与样本量动态匹配，不再出现「¥0.56 一碗素面配豆浆」等死板比喻；清理记账页重复提示与冗余备份水合代码。", "【液态玻璃动效与主题兼容】新增底栏液态水滴滑块、桌面指针折射流光、弹窗液态展开与入账微闪（完整兼容减弱动效/降低透明度）；修复六套主题浅深模式下 status bar 的 theme-color 同步与首帧色值对齐，清理 theme.js 不可达旧代码；全额退款自动联动移除「在用好物」，删转账联动清理提现手续费。"]}, {"v": "5.13.1", "t": "新手教程兼容新功能与教程卡自适应", "d": "2026-12-08", "pts": ["【教程补齐新功能】第三步补上「自动 AI / 支出 / 收入」三种记账方式与「先写大类也行」的提示，并把「写法 ▾」指给新手；共享步骤文案改为 2–8 人，与实际能力对齐。", "【写法示例补大类】记账页的写法速查新增「餐饮 火锅 120」这类大类写法，借贷示例改成「胡可欣借我 11」「我借胡可欣 11」两种方向。", "【教程卡不被文字撑爆】教程卡新增集中高度上限变量 --tour-card-max，正文超出时卡内滚动，长文案在小屏也不遮住顶部；值可调，删掉即回到自动高度。", "【识图账户真正落账】支付方式纠正提前到拼接记账文本之前：识图弹窗里的预填文字与确认入账都按纠正后的账户走，农商行/储蓄卡不会再被写回微信。", "【旧机教程卡兜底】教程卡高度上限改为默认 100vh，再用 @supports (height:100dvh) 覆盖为 dvh，iOS 15.4 以下与老 X5 内核不再失效。", "【多人 CSV 对齐】3–8 人导出时结算行按实际成员列数补空列，结算分类不再左移进成员分摊列。", "【玫瑰首帧】head 内联主题映射补回 '#c25a6e':'rose'，手动选玫瑰的用户冷启动不再先闪墨灰。", "【切模式连带默认账户】未手写账户时，切「支出 / 收入」会按新方向重取默认账户（如收入默认微信），不再沿用旧方向的账户。"]}, {"v": "5.13.0", "t": "大类识别、借还人名与识图账户纠正", "d": "2026-12-08", "pts": ["【大类先说也能认】「餐饮 火锅 120」这类「大类 + 备注」写法不再掉进「其他」：补了大类别名（餐饮/购物/出行/居家/教育/医疗/人情/旅游…），命中后大类词会从备注里剥掉，备注只留真正的备注。", "【借还人名不再错位】「胡可欣借我 11 元」「我借胡可欣 11」这类写法会正确记住人名、方向与备注，不再出现「别人借我」或把「元」当人名。", "【识图账户按支付方式】识图新增「支付方式原文」字段，银行名（含农商行、信用社、储蓄卡、借记卡）一律落银行卡，收单机构里的「财付通」不再把账单判成微信；模型输出后再做一次本地校验。", "【模式与识图不打架】识图、AA 分账这类结构化入账不再被「支出/收入」强制模式改写方向，人工输入才受模式影响。"]}, {"v": "5.12.0", "t": "记账页收支模式开关与自动 AI 兜底", "d": "2026-12-08", "pts": ["【记账方式可切换】记账页输入框上方新增可展开的「自动 AI / 支出 / 收入」选择，默认自动；切到支出或收入时这一笔强制按该方向记账，转账、余额补记、人情借贷不受影响，切换时弹出该模式的功能说明。", "【自动 AI 兜底】自动模式仍先走本地规则（不联网、瞬时出结果）；本地认不出、且已填 DeepSeek 密钥时，交给账房把这句话解析成结构化账目再入账，认不出会明确告诉你补什么。", "【写法与规则库】示例文案随模式改写并补上收入写法；收入词表补齐报销到账、基金赎回、二手卖出、利息、佣金等，支出词表补押金、手续费、学费、物业费等。", "【内置浏览器提示】微信/QQ 内置浏览器里语音、识图会被系统拦住，现在点语音键不再假死，直接提示「点右上角 ··· 在浏览器打开」，并在记账页常驻一条可关闭的说明。"]}, {"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}];
+  var VER='5.14.2';
+  var VER_LABEL='5.14.2';
+  var VERLOG=[{"v": "5.14.2", "t": "免提现额度收成小字，点开即改", "d": "2026-12-08", "pts": ["【免额不再整行占位】账户余额卡里去掉“免提现额度”整行和 ±100 按钮，微信/支付宝名称后只留一枚“免额 ¥x”小字，不再挡流水和内容。", "【小字直接改】点这枚小字会在本页展开一个小输入框，输入后回车或点空白即保存；语音/账房写“微信免费提现余额 1000”照样有效，提现扣免额与手续费逻辑不变。"]}, {"v": "5.14.1", "t": "退款边界、删除联动与备份关联修复", "d": "2026-12-08", "pts": ["【退款只给普通消费】「退回原渠道」只对普通支出开放：借出/还钱、提现手续费等记录不再出现退款入口，避免把还款或手续费当成消费退款。", "【删除不再留下孤儿】删除原支出会连带删除它的退款记录；删除提现手续费或提现转账会成对删除，并按这笔提现用掉的免额回补，余额不会凭空多出或少扣。", "【退款撤销真正可用】修复撤销按钮对「免额设置 / 退款 / 提现手续费」无效的问题（撤销回调缺少声明且结构不匹配），现在能正确回滚退款、手续费与免额。", "【改单保护】已有退款的账目不能再改成收入、金额不能低于已退金额；原单更换账户时，退款记录同步换到新渠道。", "【备份带走新字段】PL5 备份码新增 q 段保存免费提现额度，并用可选尾段保存退款/手续费关联；恢复后「已退款」标记、手续费联动与免额都还在，旧备份仍可正常读取。", "【AI 免额兜底】账房返回非微信/支付宝的免额结果时直接判失败，不再写入无效的 quota 账目。", "【参数集中】免额快捷步长集中为 WQ_STEP，手续费费率与最低值从 CALC.WITHDRAW_FEE_CFG 读取，减少再次漂移。"]}, {"v": "5.14.0", "t": "账单退回原渠道、微信/支付宝免费提现额度与文案自然化", "d": "2026-12-08", "pts": ["【退回原渠道】点开任意支出账目可一键全额或部分「退回原渠道」，自动生成关联退款记录、恢复原账户余额并在流水标注「已退款」，支持撤销。", "【微信/支付宝免费提现额度与自动计费】支持单独设置微信、支付宝免费提现额度（银行卡有余额时可在账户余额卡快捷 ±100 或点击修改，也可直接输入「微信免费提现余额 1000元」设定）；提现到银行卡优先扣免额，超出按 0.1% 自动计手续费（微信最低 ¥0.01、支付宝最低 ¥0.10）并支持整笔撤销。", "【洞察文案与界面精简】重写日均可用与支出结构文案，按真实金额与样本量动态匹配，不再出现「¥0.56 一碗素面配豆浆」等死板比喻；清理记账页重复提示与冗余备份水合代码。", "【液态玻璃动效与主题兼容】新增底栏液态水滴滑块、桌面指针折射流光、弹窗液态展开与入账微闪（完整兼容减弱动效/降低透明度）；修复六套主题浅深模式下 status bar 的 theme-color 同步与首帧色值对齐，清理 theme.js 不可达旧代码；全额退款自动联动移除「在用好物」，删转账联动清理提现手续费。"]}, {"v": "5.13.1", "t": "新手教程兼容新功能与教程卡自适应", "d": "2026-12-08", "pts": ["【教程补齐新功能】第三步补上「自动 AI / 支出 / 收入」三种记账方式与「先写大类也行」的提示，并把「写法 ▾」指给新手；共享步骤文案改为 2–8 人，与实际能力对齐。", "【写法示例补大类】记账页的写法速查新增「餐饮 火锅 120」这类大类写法，借贷示例改成「胡可欣借我 11」「我借胡可欣 11」两种方向。", "【教程卡不被文字撑爆】教程卡新增集中高度上限变量 --tour-card-max，正文超出时卡内滚动，长文案在小屏也不遮住顶部；值可调，删掉即回到自动高度。", "【识图账户真正落账】支付方式纠正提前到拼接记账文本之前：识图弹窗里的预填文字与确认入账都按纠正后的账户走，农商行/储蓄卡不会再被写回微信。", "【旧机教程卡兜底】教程卡高度上限改为默认 100vh，再用 @supports (height:100dvh) 覆盖为 dvh，iOS 15.4 以下与老 X5 内核不再失效。", "【多人 CSV 对齐】3–8 人导出时结算行按实际成员列数补空列，结算分类不再左移进成员分摊列。", "【玫瑰首帧】head 内联主题映射补回 '#c25a6e':'rose'，手动选玫瑰的用户冷启动不再先闪墨灰。", "【切模式连带默认账户】未手写账户时，切「支出 / 收入」会按新方向重取默认账户（如收入默认微信），不再沿用旧方向的账户。"]}, {"v": "5.13.0", "t": "大类识别、借还人名与识图账户纠正", "d": "2026-12-08", "pts": ["【大类先说也能认】「餐饮 火锅 120」这类「大类 + 备注」写法不再掉进「其他」：补了大类别名（餐饮/购物/出行/居家/教育/医疗/人情/旅游…），命中后大类词会从备注里剥掉，备注只留真正的备注。", "【借还人名不再错位】「胡可欣借我 11 元」「我借胡可欣 11」这类写法会正确记住人名、方向与备注，不再出现「别人借我」或把「元」当人名。", "【识图账户按支付方式】识图新增「支付方式原文」字段，银行名（含农商行、信用社、储蓄卡、借记卡）一律落银行卡，收单机构里的「财付通」不再把账单判成微信；模型输出后再做一次本地校验。", "【模式与识图不打架】识图、AA 分账这类结构化入账不再被「支出/收入」强制模式改写方向，人工输入才受模式影响。"]}, {"v": "5.12.0", "t": "记账页收支模式开关与自动 AI 兜底", "d": "2026-12-08", "pts": ["【记账方式可切换】记账页输入框上方新增可展开的「自动 AI / 支出 / 收入」选择，默认自动；切到支出或收入时这一笔强制按该方向记账，转账、余额补记、人情借贷不受影响，切换时弹出该模式的功能说明。", "【自动 AI 兜底】自动模式仍先走本地规则（不联网、瞬时出结果）；本地认不出、且已填 DeepSeek 密钥时，交给账房把这句话解析成结构化账目再入账，认不出会明确告诉你补什么。", "【写法与规则库】示例文案随模式改写并补上收入写法；收入词表补齐报销到账、基金赎回、二手卖出、利息、佣金等，支出词表补押金、手续费、学费、物业费等。", "【内置浏览器提示】微信/QQ 内置浏览器里语音、识图会被系统拦住，现在点语音键不再假死，直接提示「点右上角 ··· 在浏览器打开」，并在记账页常驻一条可关闭的说明。"]}, {"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -6664,7 +6651,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.14.1/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.14.2/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');
