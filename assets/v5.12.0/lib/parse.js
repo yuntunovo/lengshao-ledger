@@ -423,7 +423,28 @@ function parseAA(text){
   });
   return {total:total,count:n,share:share,selfItem:selfItem,lendItems:lendItems,people:people};
 }
-  return {parse:parseText,debtDirOf:debtDirOf,parseAA:parseAA,extractTags:extractTags};
+  /* 记账方式强制方向：只影响普通收支；内部转账、余额补记、人情借贷按原规则。
+     mode='auto' 原样返回，保持「本地规则优先」的既有行为。 */
+  function applyEntryMode(p,mode){
+    if(!p) return p;
+    if(mode!=='exp'&&mode!=='inc') return p;
+    if(p.type!=='exp'&&p.type!=='inc') return p;
+    if(p.dir) return p;
+    if(p.type===mode) return p;
+    p.type=mode;
+    var incIds={};
+    INC_SORTED.forEach(function(c){ incIds[c.id]=true; });
+    if(mode==='inc'){
+      if(!incIds[p.cat]) p.cat='otherin';
+      p.dir=null;
+      p.person='';
+    }else if(incIds[p.cat]){
+      /* 收入分类不能挂在支出上：工资、报销这类分类整体换回中性分类 */
+      p.cat='other';
+    }
+    return p;
+  }
+  return {parse:parseText,debtDirOf:debtDirOf,parseAA:parseAA,extractTags:extractTags,applyEntryMode:applyEntryMode};
 }
 return {create:create};
 })();

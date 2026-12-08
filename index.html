@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.11.0/style.css">
+<link rel="stylesheet" href="assets/v5.12.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -176,6 +176,19 @@
 
     <div class="desk-left">
     <section class="ledger card anim" id="ledgerCard">
+      <div class="entrymode-row">
+        <div class="entrymode" id="entryMode">
+          <button class="em-chip" id="emChip" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="emPop">
+            <span class="em-dot" aria-hidden="true"></span><b id="emChipTxt">自动 AI</b><span class="em-caret" aria-hidden="true">▾</span>
+          </button>
+          <ul class="em-pop" id="emPop" role="listbox" aria-label="选择记账方式" hidden>
+            <li role="option" tabindex="0" data-em="auto" aria-selected="true"><b>自动 AI</b><em>先按本地规则认，认不出再交给账房</em></li>
+            <li role="option" tabindex="0" data-em="exp" aria-selected="false"><b>支出</b><em>这一笔一定记成支出</em></li>
+            <li role="option" tabindex="0" data-em="inc" aria-selected="false"><b>收入</b><em>这一笔一定记成收入</em></li>
+          </ul>
+        </div>
+        <span class="em-note" id="emNote">先按本地规则认，认不出再交给账房</span>
+      </div>
       <div class="addbar">
         <input id="quickInput" type="text" inputmode="text" placeholder="奶茶 15 微信" autocomplete="off">
         <button class="voicebtn" id="voiceBtn" type="button" title="语音随口记账" aria-label="语音记账">
@@ -189,13 +202,18 @@
         <button id="addBtn" type="button">记一笔</button>
       </div>
       <div class="parsehint-row">
-        <span class="parsehint-short">像发消息一样写就行，也支持截图识账和 AA 分账</span>
+        <span class="parsehint-short" id="parseShort">像发消息一样写就行，也支持截图识账和 AA 分账</span>
         <button class="help-toggle" id="helpToggleBtn" type="button" aria-expanded="false" aria-controls="parseHint">写法 ▾</button>
       </div>
       <div class="parsehint-wrap" id="parseHintWrap">
         <div class="parsehint" id="parseHint">
-          <b>常用写法：</b>日常消费「奶茶 15 微信」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借出/收回「借张三 200」「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
+          <b>常用写法：</b>支出「奶茶 15 微信」· 收入「工资到账 8000 银行卡」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借出/收回「借张三 200」「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
+          <br><b>模式影响：</b>「支出 / 收入」只强制普通收支的方向，转账、余额校准、人情借贷仍按规则识别；「自动 AI」先用本地规则，认不出才会请账房帮忙。
         </div>
+      </div>
+      <div class="inapp-tip" id="inappTip" hidden role="status">
+        <b>当前在微信/QQ 内置浏览器</b><span id="inappTipTxt">语音和识图会被系统拦住，点右上角「···」→「在浏览器打开」再记账，数据也不会和系统浏览器分家。</span>
+        <button id="inappTipClose" type="button" aria-label="关闭提示">知道了</button>
       </div>
       <p class="kbdhint">电脑端：N 记账 · / 搜索 · ⌘K/Ctrl+K 账房 · 双击流水改账 · Ctrl+V 贴图</p>
       <div class="tplbar" id="tplBar">
@@ -536,7 +554,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.11.0">v5.11.0</span>
+      <span class="vver" id="vVer" data-ver="v5.12.0">v5.12.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -544,7 +562,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.11.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.12.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1176,14 +1194,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.11.0/lib/catalog.js"></script>
-<script defer src="assets/v5.11.0/lib/parse.js"></script>
-<script defer src="assets/v5.11.0/lib/calc.js"></script>
-<script defer src="assets/v5.11.0/lib/theme.js"></script>
-<script defer src="assets/v5.11.0/lib/features.js"></script>
-<script defer src="assets/v5.11.0/lib/shared.js"></script>
-<script defer src="assets/v5.11.0/lib/backup.js"></script>
-<script defer src="assets/v5.11.0/app.js"></script>
+<script defer src="assets/v5.12.0/lib/catalog.js"></script>
+<script defer src="assets/v5.12.0/lib/parse.js"></script>
+<script defer src="assets/v5.12.0/lib/calc.js"></script>
+<script defer src="assets/v5.12.0/lib/theme.js"></script>
+<script defer src="assets/v5.12.0/lib/features.js"></script>
+<script defer src="assets/v5.12.0/lib/shared.js"></script>
+<script defer src="assets/v5.12.0/lib/backup.js"></script>
+<script defer src="assets/v5.12.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

@@ -358,6 +358,19 @@ function renderMonths(){
 
 /* ================= 清单 ================= */
 var tab='exp';
+/* v5.12.0 记账方式：auto（本地规则优先、认不出才请账房）/ exp / inc */
+var ENTRY_MODE_KEY='pink-ledger-entry-mode';
+var ENTRY_MODE=(function(){
+  try{ var m=localStorage.getItem(ENTRY_MODE_KEY); return (m==='exp'||m==='inc'||m==='auto')?m:'auto'; }catch(e){ return 'auto'; }
+})();
+var ENTRY_MODE_TEXT={
+  auto:['自动 AI','先按本地规则认，认不出再交给账房'],
+  exp:['支出','这一笔一定记成支出'],
+  inc:['收入','这一笔一定记成收入']
+};
+/* 微信/QQ/钉钉/微博等内置浏览器：语音、识图会被宿主拦。?inapp=1 供本地验收强制打开该分支 */
+var IN_APP_BROWSER=/MicroMessenger|QQ\/|MQQBrowser.*QQ|DingTalk|Weibo/i.test((navigator&&navigator.userAgent)||'')
+  || /[?&]inapp=1(?:&|$)/.test(String((window.location&&location.search)||''));
 var editingId=null, catFilter=null, tagFilter=null;
 var freshId=null;
 var lastAddedId=null;
@@ -1454,8 +1467,31 @@ function addEntry(raw,quiet,keepUndo,forcedCat){
     return true;
   }
   var p=parseText(txt);
-  if(!p){ toast('没看懂这笔，试试写「奶茶 15 微信」','warn'); return false; }
+  if(p){
+    p=PARSER.applyEntryMode(p,ENTRY_MODE);
+    return commitParsed(p,raw,quiet,keepUndo,forcedCat);
+  }
+  /* 自动 AI：本地认不出且已填密钥，才交给账房兜底；没有密钥不硬撑 */
+  if(ENTRY_MODE==='auto'&&typeof aiCfg!=='undefined'&&aiCfg&&aiCfg.key){
+    toast('本地没认出来，交给账房解析…','info');
+    aiParseEntry(txt).then(function(pp){
+      if(!pp){ toast('账房也没认出金额，换个说法，或切到「支出 / 收入」只写金额','warn'); return; }
+      pp=PARSER.applyEntryMode(pp,ENTRY_MODE);
+      commitParsed(pp,txt,quiet,keepUndo,forcedCat);
+    }).catch(function(e){
+      var m=String((e&&e.message)||e||'');
+      if(/NOKEY/.test(m)) m='还没填账房密钥';
+      toast('账房解析没成功：'+m,'err');
+    });
+    return true;
+  }
+  toast('没看懂这笔，试试写「奶茶 15 微信」，或切到「支出 / 收入」只写金额','warn');
+  return false;
+}
 
+/* 解析结果落账（本地规则与 AI 兜底共用同一条路径，保证行为一致） */
+function commitParsed(p,raw,quiet,keepUndo,forcedCat){
+  var inp=$('quickInput');
   var t=p.date||ymd(today());
   var firstWx=false;
   if(p.type==='exp'&&p.ch==='wechat'){
@@ -1521,6 +1557,73 @@ function render(){
   }
 }
 /* ================= 账房 · DeepSeek ================= */
+/* v5.12.0 自动 AI 兜底：只在本地规则失败时调用，一次一问一答，不带工具、不写入对话历史。
+   返回与本地 parse 同形状的对象，落账仍走 commitParsed，保证两条路径行为一致。 */
+async function aiParseEntry(text){
+  if(!aiCfg||!aiCfg.key) throw new Error('NOKEY');
+  text=String(text||'').trim().slice(0,80);
+  if(!text) return null;
+  var catNames=CAT_ORDER.map(function(id){ return CATALL[id].name; }).join('、');
+  var chNames=CH.map(function(c){ return c.name; }).join('、');
+  var sys='你是记账解析器。把用户的一句话转成一个 JSON 对象，字段：'
+    +'type（"exp" 支出 或 "inc" 收入）、amount（数字，单位元）、'
+    +'cat（分类名，只能从这些里选：'+catNames+'）、'
+    +'ch（账户名，只能从这些里选：'+chNames+'）、'
+    +'date（YYYY-MM-DD，没提到就 null）、note（不超过 12 字的备注）。'
+    +'只输出 JSON，不要代码块、不要解释；金额缺失时输出 {"error":"no_amount"}。';
+  var ctrl=null,timer=null;
+  if(typeof AbortController!=='undefined'){
+    ctrl=new AbortController();
+    timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },12000);
+  }
+  try{
+    var res=await fetch(AI_ENDPOINT,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiCfg.key},
+      body:JSON.stringify({
+        model:aiCfg.model||'deepseek-chat',
+        messages:[{role:'system',content:sys},{role:'user',content:text}],
+        temperature:0,
+        max_tokens:200,
+        stream:false
+      }),
+      signal:ctrl?ctrl.signal:undefined
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    var data=await res.json();
+    var raw=(data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+    raw=String(raw).replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+    var obj=JSON.parse(raw);
+    if(!obj||obj.error) return null;
+    var amt=Number(obj.amount);
+    if(!isFinite(amt)||amt<=0||amt>1e7) return null;
+    var type=obj.type==='inc'?'inc':'exp';
+    var cat='';
+    CAT_ORDER.forEach(function(id){
+      if(cat&&CATALL[cat]&&cat===id) return;
+      if(cat) return;
+      var n=CATALL[id].name;
+      if(obj.cat&&(obj.cat===n||String(obj.cat).indexOf(n)>=0)) cat=id;
+    });
+    if(!cat) cat=type==='inc'?'otherin':'other';
+    var ch='';
+    CH.forEach(function(c){
+      if(ch) return;
+      var hit=(obj.ch&&(obj.ch===c.name||c.alias.indexOf(String(obj.ch))>=0||String(obj.ch).indexOf(c.name)>=0));
+      if(hit&&CHMAP[c.id]) ch=c.id;
+    });
+    if(!ch) ch=(type==='inc'?DEFCH.inc:DEFCH.exp)||'bank';
+    var date='';
+    if(obj.date&&/^\d{4}-\d{2}-\d{2}$/.test(obj.date)) date=obj.date;
+    return {
+      type:type,cat:cat,ch:ch,from:null,to:null,amount:round2(amt),date:date,
+      note:String(obj.note||'').slice(0,14),tags:[],dir:null,person:'',
+      adjustMode:null,catStrong:true,ai:true
+    };
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
+}
 var AI_ENDPOINT='https://api.deepseek.com/chat/completions';
 var AI_CFG_KEY='pink-ledger-ai';
 var AI_DEFAULT={key:'',model:'deepseek-flash',full:false};
@@ -3056,6 +3159,73 @@ function bindAI(){
       this.textContent=show?'收起 ▴':'写法 ▾';
     });
   }
+  /* v5.12.0 记账方式选择：默认自动 AI，切到支出/收入时弹出现有功能说明 */
+  (function initEntryMode(){
+    var wrap=$('entryMode'), chip=$('emChip'), pop=$('emPop');
+    if(!wrap||!chip||!pop) return;
+    function paint(){
+      var meta=ENTRY_MODE_TEXT[ENTRY_MODE]||ENTRY_MODE_TEXT.auto;
+      if($('emChipTxt')) $('emChipTxt').textContent=meta[0];
+      chip.setAttribute('data-m',ENTRY_MODE);
+      if($('emNote')) $('emNote').textContent=meta[1];
+      if($('parseShort')) $('parseShort').textContent=
+        ENTRY_MODE==='auto'?'像发消息一样写就行，认不出会交给账房'
+        :(ENTRY_MODE==='exp'?'当前「支出」：写金额就记成支出，转账/借贷照旧'
+        :'当前「收入」：写金额就记成收入，工资报销退款都行');
+      Array.prototype.forEach.call(pop.querySelectorAll('[data-em]'),function(li){
+        li.setAttribute('aria-selected',li.getAttribute('data-em')===ENTRY_MODE?'true':'false');
+      });
+    }
+    function open(o){
+      pop.hidden=!o;
+      wrap.classList.toggle('open',o);
+      chip.setAttribute('aria-expanded',o?'true':'false');
+    }
+    function setMode(m,announce){
+      if(['auto','exp','inc'].indexOf(m)<0) m='auto';
+      ENTRY_MODE=m;
+      try{ localStorage.setItem(ENTRY_MODE_KEY,m); }catch(e){}
+      paint();
+      if(announce){
+        var tips={
+          auto:'「自动 AI」：先用本地规则认（不联网、立刻出结果），认不出才请账房；没填密钥就只走本地。',
+          exp:'已切到「支出」：这一笔一定记成支出，只改方向，金额、分类、账户照常识别；转账、余额校准、借贷不受影响。',
+          inc:'已切到「收入」：这一笔一定记成收入，工资、报销、退款都行；转账、借贷不受影响。'
+        };
+        toast(tips[m],'ok');
+      }
+    }
+    chip.addEventListener('click',function(){ open(pop.hidden); });
+    pop.addEventListener('click',function(e){
+      var li=e.target.closest('[data-em]'); if(!li) return;
+      setMode(li.getAttribute('data-em'),true); open(false);
+    });
+    pop.addEventListener('keydown',function(e){
+      if(e.key!=='Enter'&&e.key!==' ') return;
+      var li=e.target.closest('[data-em]'); if(!li) return;
+      e.preventDefault(); setMode(li.getAttribute('data-em'),true); open(false);
+    });
+    document.addEventListener('click',function(e){ if(!wrap.contains(e.target)) open(false); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') open(false); });
+    paint();
+  })();
+
+  /* v5.12.0 微信/QQ 内置浏览器提示：语音、识图会被系统拦，先说明再引导换浏览器 */
+  (function initInAppTip(){
+    if(!IN_APP_BROWSER) return;
+    if($('voiceBtn')) $('voiceBtn').setAttribute('data-inapp','1');
+    if(!$('inappTip')) return;
+    var off=false;
+    try{ off=localStorage.getItem('pink-ledger-inapp-tip-off')==='1'; }catch(e){}
+    if(!off) $('inappTip').hidden=false;
+    if($('inappTipClose')){
+      $('inappTipClose').addEventListener('click',function(){
+        $('inappTip').hidden=true;
+        try{ localStorage.setItem('pink-ledger-inapp-tip-off','1'); }catch(e){}
+      });
+    }
+  })();
+
   /* 全站 <details> 平滑展开/收起动效（覆盖设置页折叠教程、高级选项与本地备份） */
   (function enhanceSmoothDetails(){
     var list=document.querySelectorAll('details.fold-pill,details.csec-fold');
@@ -3152,7 +3322,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.11.0/lib/sync.js';
+      s.src='assets/v5.12.0/lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3958,7 +4128,7 @@ function bindAI(){
     setBadge('themeSec',curAcc?curAcc.textContent:'玫瑰');
     setBadge('chSec',((typeof DEFCH!=='undefined'&&DEFCH&&CHMAP[DEFCH.exp])?CHMAP[DEFCH.exp].name:'银行卡'));
     setBadge('shortcutSec','仅 iPhone');
-    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.11.0'));
+    setBadge('verSec',(($('vVer')&&$('vVer').getAttribute('data-ver'))||'v5.12.0'));
     var bud=round2(Number(state&&state.budget)||0);
     setBadge('budgetSec',bud>0?('¥'+money(bud)):'未设置');
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
@@ -4704,6 +4874,11 @@ function bindAI(){
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     var rec=null, listening=false;
     btn.addEventListener('click',function(){
+      if(IN_APP_BROWSER){
+        if($('inappTip')) $('inappTip').hidden=false;
+        toast('微信/QQ 内置浏览器会拦语音：点右上角「···」→「在浏览器打开」，回来再按语音键','info');
+        return;
+      }
       if(!SR){
         if(inp) inp.focus();
         toast('当前浏览器暂不支持网页直录，点键盘麦克风或用背点快捷指令即可语音记账','info');
@@ -6108,9 +6283,9 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前 */
-  var VER='5.11.0';
-  var VER_LABEL='5.11.0';
-  var VERLOG=[{"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}, {"v": "5.9.1", "t": "分段按钮跟随主题配色", "d": "2026-12-07", "pts": ["【串色修复】记账页「支出 / 收入 / 调整」三个分段按钮的底色原本写死成粉色 #FDF3F3，切到茶、蓝、鼠尾草等主题后仍是粉底，和整体配色打架。", "【跟随主题】底色改为按当前主色混合生成，深浅主题、全部配色方案下都统一。"]}, {"v": "5.9.0", "t": "教程聚光顺滑、弹窗贴合视口与版本号纠正", "d": "2026-12-07", "pts": ["【教程聚光顺滑】新手教程的聚光孔改用 rAF 补间滑动，四块遮罩去掉全屏 backdrop-filter 模糊，滚动跟手不再掉帧。", "【教程卡不瞬移】教程卡在目标贴近底部时的上下位切换改为 bottom 补间，不再瞬间跳位。", "【弹窗不出窗】所有居中弹窗锁定 visualViewport 的高度与偏移，键盘弹起时自动收缩并让出安全区；卡片超高改为内部滚动，不再被裁出屏幕。", "【版本号纠正】修复「关于 → 协议与版本记录」仍显示 v5.6.0 的常量漏改，胶囊与「当前」现在跟随真实版本。"]}, {"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]}, {"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]}, {"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}];
+  var VER='5.12.0';
+  var VER_LABEL='5.12.0';
+  var VERLOG=[{"v": "5.12.0", "t": "记账页收支模式开关与自动 AI 兜底", "d": "2026-12-08", "pts": ["【记账方式可切换】记账页输入框上方新增可展开的「自动 AI / 支出 / 收入」选择，默认自动；切到支出或收入时这一笔强制按该方向记账，转账、余额补记、人情借贷不受影响，切换时弹出该模式的功能说明。", "【自动 AI 兜底】自动模式仍先走本地规则（不联网、瞬时出结果）；本地认不出、且已填 DeepSeek 密钥时，交给账房把这句话解析成结构化账目再入账，认不出会明确告诉你补什么。", "【写法与规则库】示例文案随模式改写并补上收入写法；收入词表补齐报销到账、基金赎回、二手卖出、利息、佣金等，支出词表补押金、手续费、学费、物业费等。", "【内置浏览器提示】微信/QQ 内置浏览器里语音、识图会被系统拦住，现在点语音键不再假死，直接提示「点右上角 ··· 在浏览器打开」，并在记账页常驻一条可关闭的说明。"]}, {"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}, {"v": "5.9.1", "t": "分段按钮跟随主题配色", "d": "2026-12-07", "pts": ["【串色修复】记账页「支出 / 收入 / 调整」三个分段按钮的底色原本写死成粉色 #FDF3F3，切到茶、蓝、鼠尾草等主题后仍是粉底，和整体配色打架。", "【跟随主题】底色改为按当前主色混合生成，深浅主题、全部配色方案下都统一。"]}, {"v": "5.9.0", "t": "教程聚光顺滑、弹窗贴合视口与版本号纠正", "d": "2026-12-07", "pts": ["【教程聚光顺滑】新手教程的聚光孔改用 rAF 补间滑动，四块遮罩去掉全屏 backdrop-filter 模糊，滚动跟手不再掉帧。", "【教程卡不瞬移】教程卡在目标贴近底部时的上下位切换改为 bottom 补间，不再瞬间跳位。", "【弹窗不出窗】所有居中弹窗锁定 visualViewport 的高度与偏移，键盘弹起时自动收缩并让出安全区；卡片超高改为内部滚动，不再被裁出屏幕。", "【版本号纠正】修复「关于 → 协议与版本记录」仍显示 v5.6.0 的常量漏改，胶囊与「当前」现在跟随真实版本。"]}, {"v": "5.8.0", "t": "双人共享账本迁入 Durable Objects", "d": "2026-12-06", "pts": ["【共享房间】双人共享从 KV 整包覆盖迁到 Durable Object，一个房间一个实例，写入串行、强一致，保留 409 冲突合并与端到端加密。", "【平滑迁移】旧 shared: KV 房间首次访问时自动懒迁移到 DO，迁移期间不改客户端、不清旧密文，可随时回退。"]}, {"v": "5.7.1", "t": "DeepSeek 密钥获取新手引导与全站文案润色", "d": "2026-12-06", "pts": ["【账房新手引导】在账房提示卡与设置页补充 DeepSeek 开放平台新注册体验额度说明及 3 步获取 API Key 流程，新手可直接按步骤拿到 sk- 密钥。", "【全站文案润色】优化二级验证（TOTP / Passkey）、零知识加密迁移、本地识别规则与备份导出的说明文案，保留专有名词的同时更通俗易懂，并修正快捷指令处残留的「数据」页旧称。"]}, {"v": "5.7.0", "t": "大屏工作台收口、液态玻璃常驻与七步新手教程", "d": "2026-12-06", "pts": ["【大屏工作台】≥1200px 主账本 + 桌面快捷键左栏 + 右侧六卡；1024–1199px 三列布局，账户余额四行完整露出，不再上长下空或裁切。", "【支出构成】桌面图例上下排，260px 宽卡片里分类、金额、占比不再省略。", "【字号全站联动】403 处固定字号改为 calc 变量，四档实测生效，设置标签显示当前档位。", "【设置页】手机五胶囊单行、隐藏空胶囊；桌面收窄到 1000px，输入与字号按钮不再拉长。", "【液态玻璃常驻】主卡/设置卡/账房抽屉补半透明渐变、高光与 backdrop-filter，静止状态也通透。", "【七步教程】账户余额→储蓄→记账→月报→共享→账房→云同步；四块聚光灯遮罩、卡片居中不裁切、长目标聚焦子区域。", "【注销迁移】统一字段/复选框/可选框/底部按钮间距。", "【账房与兜底】密钥保存后徽章同步“已填密钥”；未知分类/账户不再让周报报错。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -6153,7 +6328,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.11.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch('assets/v5.12.0/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');

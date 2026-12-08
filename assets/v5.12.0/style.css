@@ -2236,3 +2236,31 @@ html[data-theme="dark"]{
     font-size:max(var(--fs-input-min),calc(1em * var(--fs)))!important;
   }
 }
+
+/* ===== v5.12.0 记账方式（自动 AI / 支出 / 收入）与内置浏览器提示 ===== */
+.entrymode-row{display:flex;align-items:center;gap:8px;padding:12px 13px 0;flex-wrap:wrap}
+.entrymode{position:relative;flex:none}
+.em-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--rose) 6%,var(--sheet));color:var(--ink);font:inherit;font-size:calc(12px * var(--fs));font-weight:600;cursor:pointer;box-shadow:none}
+.em-chip:active{transform:scale(.97)}
+.em-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+.em-chip[data-m="exp"] .em-dot{background:var(--rose)}
+.em-chip[data-m="inc"] .em-dot{background:var(--sage,#4f7b62)}
+.em-caret{font-size:10px;color:var(--muted);transition:transform .2s}
+.entrymode.open .em-caret{transform:rotate(180deg)}
+.em-pop{position:absolute;z-index:60;top:calc(100% + 6px);left:0;width:268px;max-width:calc(100vw - 48px);margin:0;padding:6px;list-style:none;border-radius:14px;border:1px solid var(--line);background:var(--sheet);box-shadow:0 18px 40px rgba(20,16,18,.18);animation:pop .18s ease both}
+.em-pop[hidden]{display:none}
+.em-pop li{display:block;padding:8px 10px;border-radius:10px;cursor:pointer;outline:none}
+.em-pop li b{display:block;font-size:calc(12.5px * var(--fs));font-weight:600;color:var(--ink)}
+.em-pop li em{display:block;font-style:normal;margin-top:2px;font-size:calc(11px * var(--fs));color:var(--muted);line-height:1.45}
+.em-pop li[aria-selected="true"]{background:color-mix(in srgb,var(--rose) 8%,var(--sheet))}
+.em-note{min-width:0;flex:1;font-size:calc(11px * var(--fs));color:var(--muted);line-height:1.45}
+.inapp-tip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 13px 10px;padding:9px 11px;border-radius:11px;border:1px dashed color-mix(in srgb,var(--warn,#c08a2e) 55%,var(--line));background:color-mix(in srgb,var(--warn,#c08a2e) 8%,var(--sheet));font-size:calc(11.5px * var(--fs));line-height:1.5;color:var(--ink)}
+.inapp-tip[hidden]{display:none}
+.inapp-tip b{color:var(--ink)}
+.inapp-tip span{flex:1;min-width:160px;color:var(--muted)}
+.inapp-tip button{margin-left:auto;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);font:inherit;font-size:calc(11px * var(--fs));font-weight:600}
+@media (max-width:420px){
+  .entrymode-row{padding:10px 11px 0}
+  .em-note{font-size:calc(10.5px * var(--fs))}
+  .em-pop{padding:5px}
+}
