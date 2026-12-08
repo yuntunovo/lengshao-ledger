@@ -399,7 +399,7 @@ function parseText(text){
     type:type,cat:catId||(type==='inc'?'otherin':'other'),ch:chId,
     from:null,to:null,
     amount:round2(amount),note:note,date:dateStr,dir:dir,person:person,
-    adjustMode:adjustMode,catWord:catWord||'',catStrong:catStrong,tags:tagRes.tags
+    adjustMode:adjustMode,catWord:catWord||'',catStrong:catStrong,tags:tagRes.tags,usedCh:!!usedCh
   };
 }
 function parseAA(text){
@@ -471,6 +471,10 @@ function parseAA(text){
     if(p.dir) return p;
     if(p.type===mode) return p;
     p.type=mode;
+    if(!p.usedCh&&cfg.getDefaultCh){
+      var defCh=cfg.getDefaultCh(mode);
+      if(defCh&&C.CHMAP&&C.CHMAP[defCh]) p.ch=defCh;
+    }
     var incIds={};
     INC_SORTED.forEach(function(c){ incIds[c.id]=true; });
     if(mode==='inc'){

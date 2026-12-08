@@ -74,3 +74,14 @@ test('收入模式下原本已是收入的记录保持原分类', () => {
   assert.equal(p.type, 'inc');
   assert.equal(p.cat, 'salary');
 });
+
+test('强制方向翻转且未手写账户时，自动切换为新方向的默认账户', () => {
+  const pInc = apply('奶茶 15', 'inc');
+  assert.equal(pInc.type, 'inc');
+  assert.equal(pInc.ch, 'wechat');
+  const pExp = apply('工资 500', 'exp');
+  assert.equal(pExp.type, 'exp');
+  assert.equal(pExp.ch, 'bank');
+  const pKeep = apply('奶茶 15 支付宝', 'inc');
+  assert.equal(pKeep.ch, 'alipay');
+});

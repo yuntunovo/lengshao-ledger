@@ -465,7 +465,7 @@ var LedgerShared=(function(){
       var it=normalizeItem(raw,{mid:myMid,nick:displayName(myMid,data,myMid)},data.members,0);
       var isSettle=it.kind==='settle';
       var cols=[];
-      if(isSettle){ cols.push('',''); }
+      if(isSettle){ var emptyCnt=ids.length>2?(1+others.length):2; for(var ci=0;ci<emptyCnt;ci++) cols.push(''); }
       else if(ids.length>2){
         cols.push(Number(shareOf(it,data,myMid,myMid)).toFixed(2));
         others.forEach(function(k){ cols.push(Number(shareOf(it,data,k,myMid)).toFixed(2)); });

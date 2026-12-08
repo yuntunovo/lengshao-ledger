@@ -104,3 +104,16 @@ test('最少转账永远是 n-1 笔以内，且正负抵消', () => {
   const pos = Object.keys(st.balances).filter(k => st.balances[k] > 0).reduce((x, k) => x + st.balances[k], 0);
   assert.equal(Math.round(total * 100) / 100, Math.round(pos * 100) / 100);
 });
+
+test('三人房间导出 CSV 时结算行与表头列数完全对齐', () => {
+  const it3 = mk(M3, { amount: 300 });
+  const set3 = S.settleItem({ note: '结算', amount: 100, payerId: 'you', payeeId: 'me', date: '2026-12-07' }, 'you', '小暖');
+  const lines = S.toCSV([it3, set3], 'me', data([it3, set3], M3)).replace(/^\ufeff/, '').split('\r\n');
+  assert.equal(lines.length, 3);
+  const headCols = lines[0].split(',');
+  const expCols = lines[1].split(',');
+  const setCols = lines[2].split(',');
+  assert.equal(expCols.length, headCols.length);
+  assert.equal(setCols.length, headCols.length);
+  assert.equal(setCols[setCols.length - 1], '结算');
+});

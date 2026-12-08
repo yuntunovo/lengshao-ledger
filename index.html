@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FBF3F2">
-<script>(function(){try{var p=localStorage.getItem('pink-ledger-theme')||'auto';var d=p==='dark'||(p!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d) document.documentElement.setAttribute('data-theme','dark');var ac=(localStorage.getItem('pink-ledger-accent')||'').toLowerCase();var map={'#a8813f':'tea','#3e7c8a':'blue','#4f7b62':'sage','#7c6394':'plum','#5a5f6b':'ink'};var key=map[ac]||'ink';var lightBar={rose:'#FBF3F2',tea:'#FBF3E9',blue:'#EDF5F5',sage:'#F0F5F1',plum:'#F6F2F8',ink:'#F4F4F5'};var darkBar={rose:'#2E2228',tea:'#221C15',blue:'#161F23',sage:'#19231D',plum:'#221C27',ink:'#1B1C1F'};var bar=d?darkBar[key]:lightBar[key];var tm=document.querySelector('meta[name="theme-color"]');if(tm) tm.setAttribute('content',bar);var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb) sb.setAttribute('content',d?'black-translucent':'default');var cm=document.querySelector('meta[name="color-scheme"]');if(cm) cm.setAttribute('content',d?'dark light':'light dark');document.documentElement.setAttribute('data-accent-key',key);var fs=localStorage.getItem('pink-ledger-fsize')||'md';document.documentElement.setAttribute('data-fsize',fs);}catch(e){}})();</script>
+<script>(function(){try{var p=localStorage.getItem('pink-ledger-theme')||'auto';var d=p==='dark'||(p!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d) document.documentElement.setAttribute('data-theme','dark');var ac=(localStorage.getItem('pink-ledger-accent')||'').toLowerCase();var map={'#c25a6e':'rose','#a8813f':'tea','#3e7c8a':'blue','#4f7b62':'sage','#7c6394':'plum','#5a5f6b':'ink'};var key=map[ac]||'ink';var lightBar={rose:'#FBF3F2',tea:'#FBF3E9',blue:'#EDF5F5',sage:'#F0F5F1',plum:'#F6F2F8',ink:'#F4F4F5'};var darkBar={rose:'#2E2228',tea:'#221C15',blue:'#161F23',sage:'#19231D',plum:'#221C27',ink:'#1B1C1F'};var bar=d?darkBar[key]:lightBar[key];var tm=document.querySelector('meta[name="theme-color"]');if(tm) tm.setAttribute('content',bar);var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb) sb.setAttribute('content',d?'black-translucent':'default');var cm=document.querySelector('meta[name="color-scheme"]');if(cm) cm.setAttribute('content',d?'dark light':'light dark');document.documentElement.setAttribute('data-accent-key',key);var fs=localStorage.getItem('pink-ledger-fsize')||'md';document.documentElement.setAttribute('data-fsize',fs);}catch(e){}})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.13.0/style.css">
+<link rel="stylesheet" href="assets/v5.13.1/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -207,7 +207,7 @@
       </div>
       <div class="parsehint-wrap" id="parseHintWrap">
         <div class="parsehint" id="parseHint">
-          <b>常用写法：</b>支出「奶茶 15 微信」· 收入「工资到账 8000 银行卡」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借出/收回「借张三 200」「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
+          <b>常用写法：</b>支出「奶茶 15 微信」· 收入「工资到账 8000 银行卡」· 大类先说「餐饮 火锅 120」「购物 袜子 20」· 补记旧账「11/3 午饭 26」· AA 分账「火锅 360 和张三李四 AA」· 借入/借出「胡可欣借我 11」「我借胡可欣 11」· 收回「张三还我 50」· 场景标签「机票 1800 #东京」· 校准余额「微信还有 320」· 累加余额「现金加 100」。电脑端可直接 Ctrl+V 粘贴账单截图。
           <br><b>模式影响：</b>「支出 / 收入」只强制普通收支的方向，转账、余额校准、人情借贷仍按规则识别；「自动 AI」先用本地规则，认不出才会请账房帮忙。
         </div>
       </div>
@@ -554,7 +554,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.13.0">v5.13.0</span>
+      <span class="vver" id="vVer" data-ver="v5.13.1">v5.13.1</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -562,7 +562,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.13.0</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.13.1</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1194,14 +1194,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.13.0/lib/catalog.js"></script>
-<script defer src="assets/v5.13.0/lib/parse.js"></script>
-<script defer src="assets/v5.13.0/lib/calc.js"></script>
-<script defer src="assets/v5.13.0/lib/theme.js"></script>
-<script defer src="assets/v5.13.0/lib/features.js"></script>
-<script defer src="assets/v5.13.0/lib/shared.js"></script>
-<script defer src="assets/v5.13.0/lib/backup.js"></script>
-<script defer src="assets/v5.13.0/app.js"></script>
+<script defer src="assets/v5.13.1/lib/catalog.js"></script>
+<script defer src="assets/v5.13.1/lib/parse.js"></script>
+<script defer src="assets/v5.13.1/lib/calc.js"></script>
+<script defer src="assets/v5.13.1/lib/theme.js"></script>
+<script defer src="assets/v5.13.1/lib/features.js"></script>
+<script defer src="assets/v5.13.1/lib/shared.js"></script>
+<script defer src="assets/v5.13.1/lib/backup.js"></script>
+<script defer src="assets/v5.13.1/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

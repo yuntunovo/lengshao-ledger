@@ -2264,3 +2264,9 @@ html[data-theme="dark"]{
   .em-note{font-size:calc(10.5px * var(--fs))}
   .em-pop{padding:5px}
 }
+
+/* v5.13.1 教程卡高度上限（长文案卡内滚动，小屏不遮顶部）
+   数值集中在这里：改上限只改 --tour-card-max，删掉本节即回到自动高度 */
+:root{--tour-card-max:calc(100vh - 190px)}
+@supports (height:100dvh){:root{--tour-card-max:calc(100dvh - 190px)}}
+.tour-card{max-height:var(--tour-card-max);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}

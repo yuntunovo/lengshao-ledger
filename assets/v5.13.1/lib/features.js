@@ -497,6 +497,11 @@ function create(ctx){
       var title=String(x.title||'消费').replace(/\s+/g,' ').trim().slice(0,16);
       var dt=/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:'';
       var dtPref=(dt&&dt!==todayStr)?(dt+' '):'';
+      var catId=fixCatId(x.cat);
+      var pay=String(x.pay||'');
+      var payCh=(typ==='transfer')?'':chFromPayText(pay);
+      var chId=payCh||String(x.ch||'');
+      if(typ!=='transfer'&&!CHMAP[chId]) chId='';
       var line='';
       if(typ==='transfer'){
         var fn=(CHMAP[x.from]&&CHMAP[x.from].name)||'';
@@ -504,15 +509,10 @@ function create(ctx){
         if(fn&&tn&&fn!==tn) line=dtPref+fn+'转'+tn+' '+amt;
         else line=dtPref+(fn||tn||'微信')+'提现 '+amt;
       }else{
-        var chNm=(CHMAP[x.ch]&&CHMAP[x.ch].name)||'';
+        var chNm=(CHMAP[chId]&&CHMAP[chId].name)||'';
         var prefix=typ==='inc'?'收到 ':'';
         line=dtPref+prefix+title+' '+amt+(chNm?(' '+chNm):'');
       }
-      var catId=fixCatId(x.cat);
-      var pay=String(x.pay||'');
-      var payCh=(typ==='transfer')?'':chFromPayText(pay);
-      var chId=payCh||String(x.ch||'');
-      if(typ!=='transfer'&&!CHMAP[chId]) chId='';
       var rec={line:line.trim(),date:dt||todayStr,type:typ,amount:amt,cat:catId,title:title,ch:chId,pay:pay,from:x.from||'',to:x.to||'',part:partNo};
       var lvl=dupLevel(rec);
       rec.dup=(lvl==='strong');
