@@ -8,8 +8,46 @@ var CAT_TREE=LedgerCatalog.CAT_TREE, CATS_EXP=LedgerCatalog.CATS_EXP, PARENTS=Le
 
 /* ================= 工具 ================= */
 var KEY='pink-ledger-v5';
-/* 免额快捷增减步长：只在这里改，按钮文案与操作一起跟随 */
-var WQ_STEP=100;
+/* 版本与资源根目录：只在这里改，脚本/样式/更新日志路径都从它派生 */
+var VER='5.14.4';
+var VER_LABEL='5.14.4';
+var ASSET_BASE='assets/v'+VER+'/';
+/* 时长与批量阈值：所有 setTimeout / 超时 / 上限都从这里取，避免散落写死 */
+var TUNING={
+  undoMs:6000,            /* 撤销栏停留时长 */
+  toastMs:2100,           /* 普通 toast */
+  toastWarnMs:2800,       /* 提醒类 toast */
+  autoSyncMs:2800,        /* 记账后自动云备份防抖 */
+  aiParseTimeoutMs:12000, /* 自动 AI 单句解析超时 */
+  aiChatTimeoutMs:38000,  /* 账房普通回答超时 */
+  aiChatFullTimeoutMs:52000, /* 完整回答超时 */
+  netTimeoutMs:20000,     /* 云同步接口超时 */
+  aiParseMaxTokens:200,
+  aiChatMaxTokens:700,
+  aiFullMaxTokens:1600,
+  aiParseTemp:0,
+  aiChatTemp:0.3,
+  aiChatFullRounds:6,
+  aiChatRounds:5,
+  aiDownCooldownMs:45000,
+  imageScanTimeoutMs:45000,
+  freshMs:1500,           /* 新行高亮 */
+  pageTurnMs:560,
+  listPage:40,
+  listMore:60,
+  swipeOpen:-106,
+  swipeMax:-122,
+  maxTpls:12,
+  maxBills:20,
+  cloudMaxBytes:2*1024*1024 /* 与 _worker.js 的 MAX_BYTES 对齐 */
+};
+/* 语义色：只在这里取，样式表里用同名 CSS 变量 */
+var UI_COLOR={
+  debtOwe:'var(--debt-owe)',
+  debtRecv:'var(--debt-recv)',
+  transfer:'var(--adj-transfer)',
+  adjust:'var(--adj-adjust)'
+};
 function pad(n){return (n<10?'0':'')+n;}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function monthKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1);}
@@ -21,7 +59,26 @@ function money(n){
 function sgn(n){ return (n<0?'−¥':'¥')+money(n); }
 function objKeys(o){return Object.keys(o);}
 function today(){var d=new Date();d.setHours(0,0,0,0);return d;}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+/* 备份/外部导入的 id 只允许安全字符，避免拼进 data-* 属性时带出引号 */
+function safeId(v){ return String(v||'').replace(/[^A-Za-z0-9_-]/g,''); }
+function validDate(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))) return false;
+  var y=+s.slice(0,4),m=+s.slice(5,7),d=+s.slice(8,10);
+  if(m<1||m>12||d<1||d>31) return false;
+  var dt=new Date(y,m-1,d);
+  return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d;
+}
+function validYm(s){
+  if(!/^\d{4}-\d{2}$/.test(String(s||''))) return false;
+  var m=+s.slice(5,7);
+  return m>=1&&m<=12;
+}
+function toAmount(v){
+  var n=Number(v);
+  if(!isFinite(n)||n<0||n>1e9) return null;
+  return round2(n);
+}
 function ymLabel(ym){return (+ym.slice(0,4))+' 年 '+(+ym.slice(5,7))+' 月';}
 function prevMonth(ym){
   var y=+ym.slice(0,4), m=+ym.slice(5,7)-1;
@@ -142,7 +199,7 @@ function load(){
   }catch(e){return null;}
 }
 var state=load()||defaultState();
-state.items.forEach(function(it){
+state.items=state.items.filter(function(it){ return it&&typeof it==='object'; }).map(function(it){
   if(!it.type) it.type='exp';
   if(['exp','inc','adjust','transfer'].indexOf(it.type)<0) it.type='exp';
   if(it.type==='transfer'){
@@ -151,8 +208,15 @@ state.items.forEach(function(it){
     if(!it.ch||!CHMAP[it.ch]) it.ch=it.to||'bank';
   }
   if(!it.ch||!CHMAP[it.ch]) it.ch='bank';
-  if(!it.amount) it.amount=0;
-  if(!it.date) it.date=ymd(today());
+  /* 金额与日期统一走校验：负数、字符串、非法日期都不进账本 */
+  var amt=toAmount(it.amount);
+  it.amount=amt==null?0:amt;
+  if(!validDate(it.date)) it.date=ymd(today());
+  if(it.id!==undefined) it.id=safeId(it.id)||it.id;
+  if(it.refundOf) it.refundOf=safeId(it.refundOf);
+  if(it.feeFor) it.feeFor=safeId(it.feeFor);
+  if(it.billId) it.billId=safeId(it.billId);
+  return it;
 });
 /* 周期账单：只保存规则，不改旧账；旧数据没有 bills 也能直接打开 */
 function normBills(arr){
@@ -216,9 +280,21 @@ function save(){
 var delArm={id:null,t:0};
 var listKey='', listLimit=40;
 
-var THIS_MONTH=monthKey(today());
-var viewM=THIS_MONTH;
 var CALC=LedgerCalc.create({round2:round2,objKeys:objKeys,daysIn:daysIn});
+/* 当前账期键：发薪日≠1 时，「本月」是 25 号到次月 24 号这类账期，不是自然月 */
+function curPeriodYm(){ return CALC.currentPeriodYm?CALC.currentPeriodYm(today(),state.payday):monthKey(today()); }
+var THIS_MONTH=curPeriodYm();
+var viewM=THIS_MONTH;
+function paydayNum(){ return Math.max(1,Math.min(28,Math.round(Number(state.payday)||1))); }
+function periodOf(ym){ return (paydayNum()>1&&CALC.periodRange)?CALC.periodRange(ym,paydayNum()):null; }
+function periodTitle(ym){ var pr=periodOf(ym); return pr?(ymLabel(ym)+'账期（'+pr.label+'）'):ymLabel(ym); }
+function periodShort(ym){ var pr=periodOf(ym); return pr?pr.label:ymLabel(ym); }
+/* 某一天属于哪个账期键：记账后跳转到正确的那一页 */
+function periodKeyOf(dateStr){
+  var d=String(dateStr||'');
+  if(!validDate(d)) return monthKey(today());
+  return paydayNum()>1?CALC.currentPeriodYm(new Date(d+'T00:00:00'),paydayNum()):d.slice(0,7);
+}
 function bbzUpTo(ym){ if(ym in _bbzMemo) return _bbzMemo[ym]; return _bbzMemo[ym]=CALC.bbzUpTo(state,ym); }
 function adjUpTo(ym){ if(ym in _adjMemo) return _adjMemo[ym]; return _adjMemo[ym]=CALC.adjUpTo(state,ym,CH); }
 function balancesThrough(ym){ return CALC.balancesWithAdj(state.base,adjUpTo(ym),CH); }
@@ -226,7 +302,7 @@ function totalThrough(ym){
   var b=balancesThrough(ym);
   return round2(CH.reduce(function(a,c){return a+b[c.id];},0));
 }
-function monthItems(ym){ return CALC.monthItems(state.items,ym); }
+function monthItems(ym){ return CALC.monthItems(state.items,ym,state.payday); }
 function stats(ym){
   return CALC.stats(state,ym,{
     opening:totalThrough(prevMonth(ym)),
@@ -239,8 +315,9 @@ function stats(ym){
 function syncDons(){
   if(!state.dons||typeof state.dons!=='object') state.dons={};
   var days={};
+  /* 提现手续费不是消费，不触发当天分分捐 */
   state.items.forEach(function(it){
-    if(it.type==='exp'&&it.ch==='wechat') days[it.date]=1;
+    if(it.type==='exp'&&it.ch==='wechat'&&it.cat!=='fee') days[it.date]=1;
   });
   objKeys(state.dons).forEach(function(d){
     if(!days[d]) delete state.dons[d];
@@ -269,21 +346,15 @@ function syncBbz(){
 }
 /* ================= 月度统计 ================= */
 /* ================= 借贷 ================= */
-/* dir: borrow 我借了别人 / lend 我借给别人 / repay_out 我还了别人 / repay_in 别人还我 */
+/* dir: borrow 我借了别人 / lend 我借给别人 / repay_out 我还了别人 / repay_in 别人还我
+   口径与洞察页的 debtSummary 完全一致：每人按四向净额算一次，避免两处结论不同 */
 function debtIndex(){
   var m={};
-  state.items.forEach(function(it){
-    if(!it.dir) return;
-    var p=it.person||'未记名';
-    if(!m[p]) m[p]={bin:0,lout:0,rout:0,rin:0};
-    if(it.dir==='borrow') m[p].bin+=it.amount;
-    if(it.dir==='lend') m[p].lout+=it.amount;
-    if(it.dir==='repay_out') m[p].rout+=it.amount;
-    if(it.dir==='repay_in') m[p].rin+=it.amount;
-  });
-  objKeys(m).forEach(function(p){
-    m[p].owe=round2(Math.max(0,m[p].bin-m[p].rout));   /* 我欠别人 */
-    m[p].recv=round2(Math.max(0,m[p].lout-m[p].rin));  /* 别人欠我 */
+  var rows=CALC.debtSummary?CALC.debtSummary(state.items):[];
+  rows.forEach(function(r){
+    var name=(r.name==='未署名')?'未记名':r.name;
+    m[name]={bin:r.borrow,lout:r.lend,rout:r.repayOut,rin:r.repayIn,
+      owe:r.net<0?round2(-r.net):0, recv:r.net>0?round2(r.net):0};
   });
   return m;
 }
@@ -329,9 +400,7 @@ var rowsEl=$('rows'), legendEl=$('legend'), truthEl=$('truth'), donutEl=$('donut
 
 function renderHead(){
   var s=stats(viewM);
-  var pd=Math.max(1,Math.min(28,Math.round(Number(state.payday)||1)));
-  var pRange=(pd>1&&CALC.periodRange)?CALC.periodRange(viewM,pd):null;
-  $('monthLabel').textContent=pRange?(ymLabel(viewM)+'账期（'+pRange.label+'）'):ymLabel(viewM);
+  $('monthLabel').textContent=periodTitle(viewM);
   $('totalLabel').textContent=s.isNow?'可支配总额':'当月结余';
   var tv=$('totalView'), nextTv=(s.closing<0?'−¥':'¥')+money(s.closing);
   if(tv&&tv.textContent!==nextTv){
@@ -343,15 +412,19 @@ function renderHead(){
 
 function renderMonths(){
   var set={}; set[THIS_MONTH]=1; set[viewM]=1;
-  state.items.forEach(function(it){set[it.date.slice(0,7)]=1;});
+  state.items.forEach(function(it){
+    if(!it||!it.date) return;
+    var key=periodKeyOf(it.date);
+    if(validYm(key)) set[key]=1;
+  });
   var list=objKeys(set).sort().reverse();
   var html='';
   list.forEach(function(ym){
     var m=+ym.slice(5,7), y=+ym.slice(0,4);
     var cnt=monthItems(ym).length;
-    var label=(y===+THIS_MONTH.slice(0,4))?(m+' 月'):(String(y).slice(2)+'/'+m);
+    var label=paydayNum()>1?periodShort(ym):((y===+THIS_MONTH.slice(0,4))?(m+' 月'):(String(y).slice(2)+'/'+m));
     html+='<button class="mtab'+(ym===viewM?' on':'')+'" type="button" data-m="'+ym+'">'
-      +label+'<em>'+cnt+' 笔</em>'+(ym===THIS_MONTH?'<span class="now">本月</span>':'')+'</button>';
+      +esc(label)+'<em>'+cnt+' 笔</em>'+(ym===THIS_MONTH?'<span class="now">本月</span>':'')+'</button>';
   });
   $('monthbar').innerHTML=html;
   Array.prototype.forEach.call($('monthbar').querySelectorAll('[data-m]'),function(b){
@@ -385,6 +458,7 @@ var editingId=null, catFilter=null, tagFilter=null;
 var freshId=null;
 var lastAddedId=null;
 var lastAddedLabel='';
+var lastCommitId=null;
 var undoTimer=null;
 /* 特殊撤销（退额、退款、提现手续费）需要比「删最后一条」更复杂的回滚，统一挂在这里 */
 var lastUndo=null;
@@ -442,7 +516,7 @@ function showUndo(msg,label){
   document.getElementById('undoMsg').textContent=msg;
   bar.hidden=false;
   clearTimeout(undoTimer);
-  undoTimer=setTimeout(hideUndo,6000);
+  undoTimer=setTimeout(hideUndo,TUNING.undoMs);
 }
 function hideUndo(){
   var bar=document.getElementById('undoBar');
@@ -464,9 +538,11 @@ function undoLast(){
   var it=null;
   state.items.forEach(function(x){ if(x.id===id) it=x; });
   if(!it) return;
-  state.items=state.items.filter(function(x){return x.id!==id;});
-  save(); render(); buzz(10);
-  toast('已撤销「'+(label||it.note||(CATALL[it.cat]||CATALL.other).name)+'」。');
+  /* 撤销也走统一删除入口：退款、提现手续费、已用免额一起回滚 */
+  var nm=label||it.note||(CATALL[it.cat]||CATALL.other).name;
+  deleteLedgerEntry(id);
+  buzz(10);
+  toast('已撤销「'+nm+'」。');
 }
 function saveCurrentTpl(){
   var raw=$('quickInput').value.trim();
@@ -516,8 +592,15 @@ function billWeekRange(){
 }
 function billDueDate(b,ym){
   if(b.cycle==='m'){
-    var day=Math.min(b.day,daysIn(ym));
-    return ym+'-'+pad(day);
+    var pr=periodOf(ym);
+    if(pr){
+      /* 账期跨两个月：账单日落在发薪日之后，就属于账期开头那个自然月 */
+      var nat=(b.day>=paydayNum())?prevMonth(ym):ym;
+      var day=Math.min(b.day,daysIn(nat));
+      return nat+'-'+pad(day);
+    }
+    var dayN=Math.min(b.day,daysIn(ym));
+    return ym+'-'+pad(dayN);
   }
   var d=today(), wd=d.getDay()||7;
   var m=new Date(d.getTime()); m.setDate(d.getDate()-wd+1);
@@ -531,7 +614,11 @@ function sameBillRecord(it,b){
 }
 function billDone(b){
   if(b.cycle==='m'){
-    return state.items.some(function(it){return sameBillRecord(it,b)&&String(it.date).slice(0,7)===THIS_MONTH;});
+    var pr=periodOf(THIS_MONTH);
+    return state.items.some(function(it){
+      if(!sameBillRecord(it,b)) return false;
+      return pr?(it.date>=pr.start&&it.date<=pr.end):(String(it.date).slice(0,7)===THIS_MONTH);
+    });
   }
   var wr=billWeekRange();
   return state.items.some(function(it){return sameBillRecord(it,b)&&it.date>=wr.start&&it.date<=wr.end;});
@@ -572,21 +659,27 @@ function parseBillExpression(raw){
 }
 function recordBills(list,single){
   if(!list||!list.length) return 0;
-  var now=Date.now(), added=0, last=null;
+  var now=Date.now(), added=0, last=null, addedIds=[];
   list.forEach(function(b){
     if(billDone(b)) return;
     var date=billDueDate(b,THIS_MONTH);
     var id='u'+now+Math.random().toString(36).slice(2,6)+added;
     var item={id:id,type:'exp',cat:b.cat,ch:b.ch,from:null,to:null,amount:round2(b.amount),
       date:date,note:b.label,dir:null,person:'',adjustMode:null,t:now+billIndex(b),billId:b.id};
-    state.items.push(item); last=item; added++;
+    state.items.push(item); last=item; added++; addedIds.push(id);
   });
   if(added){
     freshId=(last&&last.id)||null; listAnim=true;
-    setTimeout(function(){ freshId=null; },1500);
+    setTimeout(function(){ freshId=null; },TUNING.freshMs);
     lastAddedId=last&&last.id; lastAddedLabel=last&&last.note;
+    /* 一次补记多笔也能一起撤销 */
+    lastUndo={fn:function(){
+      state.items=state.items.filter(function(x){ return addedIds.indexOf(x.id)<0; });
+      save(); render();
+    }};
     save(); render(); buzz(12);
     toast((single?'已补记「'+(list[0].label||'周期账单')+'」':('已补记 '+added+' 笔周期账单'))+'，日期按账单日。');
+    showUndo(single?('已补记「'+(list[0].label||'周期账单')+'」'):('已补记 '+added+' 笔周期账单'));
   }
   return added;
 }
@@ -655,8 +748,8 @@ function renderList(){
   /* 借贷一行提示 */
   var hint=$('debtHint'), bits=[];
   objKeys(idx).forEach(function(p){
-    if(idx[p].owe>0.005) bits.push('<span class="dd" style="background:#B53E52"></span>你欠 '+esc(p)+' ¥'+money(idx[p].owe));
-    if(idx[p].recv>0.005) bits.push('<span class="dd" style="background:#5D7F6B"></span>'+esc(p)+' 欠你 ¥'+money(idx[p].recv));
+    if(idx[p].owe>0.005) bits.push('<span class="dd" style="background:'+UI_COLOR.debtOwe+'"></span>你欠 '+esc(p)+' ¥'+money(idx[p].owe));
+    if(idx[p].recv>0.005) bits.push('<span class="dd" style="background:'+UI_COLOR.debtRecv+'"></span>'+esc(p)+' 欠你 ¥'+money(idx[p].recv));
   });
   if(!searching&&bits.length){
     hint.style.display='flex';
@@ -776,7 +869,7 @@ function renderList(){
       }
     }
     if(Array.isArray(it.tags)&&it.tags.length){ name+=it.tags.map(function(tg){ return '<span class="rtag">#'+esc(tg)+'</span>'; }).join(''); }
-    var dot=badge?(badge.settled?'#5D7F6B':'#B53E52'):isTransfer?'#5B7C99':isAdj?'#8A7A86':cat.color;
+    var dot=badge?(badge.settled?UI_COLOR.debtRecv:UI_COLOR.debtOwe):isTransfer?UI_COLOR.transfer:isAdj?UI_COLOR.adjust:cat.color;
     var d=new Date(it.date+'T00:00:00');
     var subBits=[];
     if(isTransfer){
@@ -842,12 +935,13 @@ function renderList(){
 
   Array.prototype.forEach.call(rowsEl.querySelectorAll('[data-ch]'),function(btn){
     btn.addEventListener('click',function(){
-      var id=btn.getAttribute('data-ch'), it=null;
-      state.items.forEach(function(x){ if(x.id===id) it=x; });
+      var id=btn.getAttribute('data-ch'), it=findLedgerItem(id);
       if(!it) return;
       var i=0; CH.forEach(function(c,k){ if(c.id===it.ch) i=k; });
       var next=CH[(i+1)%CH.length];
-      it.ch=next.id; save(); render();
+      var r=mutateLedgerEntry(id,{channel:next.id});
+      if(r.error){ toast(r.error,'warn'); return; }
+      save(); render();
       toast('已切换为 '+next.name+'。');
     });
   });
@@ -891,8 +985,10 @@ function renderList(){
     function commit(){
       var v=parseFloat(inp.value);
       if(isNaN(v)||v<0){ editingId=null; renderList(); return; }
-      state.items.forEach(function(x){ if(x.id===id) x.amount=round2(v); });
-      editingId=null; save(); render();
+      var r=mutateLedgerEntry(id,{amount:v});
+      editingId=null;
+      if(r.error){ renderList(); toast(r.error,'warn'); return; }
+      save(); render();
       toast('金额已更新，余额已重新计算。');
     }
     inp.addEventListener('blur',commit);
@@ -946,7 +1042,12 @@ function paintBudget(s){
   if(fill) fill.className='';
   if(!b.show){ if(note) note.hidden=true; if(bar) bar.hidden=true; return; }
   if(bar) bar.hidden=false;
-  if(fill){ fill.style.width=Math.min(100,b.pct)+'%'; fill.className=!b.on?'idle':(b.level>=2?'over':(b.level>=1?'warn':'')); }
+  if(fill){
+    fill.style.width=Math.min(100,b.pct)+'%';
+    fill.classList.remove('idle','warn','over');
+    var cls=!b.on?'idle':(b.level>=2?'over':(b.level>=1?'warn':''));
+    if(cls) fill.classList.add(cls);
+  }
   if(b.on&&big&&b.level) big.classList.add(b.level>=2?'bover':'bwarn');
   if(note){
     note.hidden=false;
@@ -1293,10 +1394,23 @@ function heatItemLabel(it){
   var c=CATALL[it.cat]||CATALL.other;
   return it.note || c.name || '支出';
 }
+/* 账期内的每一天（自然月账期就是本月 1–31 号） */
+function heatDates(ym){
+  var pr=periodOf(ym), arr=[];
+  if(!pr){
+    var days=daysIn(ym);
+    for(var i=1;i<=days;i++) arr.push(ym+'-'+pad(i));
+    return arr;
+  }
+  var d=new Date(pr.start+'T00:00:00'), e=new Date(pr.end+'T00:00:00');
+  while(d<=e&&arr.length<40){ arr.push(ymd(d)); d.setDate(d.getDate()+1); }
+  return arr;
+}
 function renderHeatDay(s){
   var box=$('heatDay'); if(!box) return;
   if(!heatSel||heatSelMonth!==viewM){ box.hidden=true; box.innerHTML=''; return; }
-  var key=viewM+'-'+pad(heatSel);
+  var dates=heatDates(viewM);
+  var key=dates[heatSel-1]||''; if(!key){ box.hidden=true; return; }
   var its=s.items.filter(function(it){return it.date===key;});
   var exp=0, inc=0;
   its.forEach(function(it){
@@ -1304,8 +1418,8 @@ function renderHeatDay(s){
     else if(it.type==='exp') exp+=it.amount;
   });
   its.sort(function(a,b){return (a.t||0)-(b.t||0)||String(a.id).localeCompare(String(b.id));});
-  var today=(viewM===THIS_MONTH&&heatSel===new Date().getDate());
-  box.innerHTML='<div class="hday-head"><div><b>'+esc((+viewM.slice(5,7))+' 月 '+heatSel+' 日')+'</b>'+
+  var today=(key===ymd(today()));
+  box.innerHTML='<div class="hday-head"><div><b>'+esc((+key.slice(5,7))+' 月 '+key.slice(8,10)+' 日')+'</b>'+
     (today?'<span>今天</span>':'')+'</div><button class="hday-close" type="button" data-hclose aria-label="关闭当日明细">关闭</button></div>'+
     '<div class="hday-sum"><span>支出 <b>¥'+money(round2(exp))+'</b></span><span>收入 <b>¥'+money(round2(inc))+'</b></span><span>'+its.length+' 笔</span></div>'+
     (its.length?'<ul class="hday-list">'+its.map(function(it){
@@ -1317,12 +1431,14 @@ function renderHeatDay(s){
   box.hidden=false;
 }
 function renderHeat(){
-  var s=stats(viewM), m=+viewM.slice(5,7), days=daysIn(viewM);
+  var s=stats(viewM);
+  var dates=heatDates(viewM);
+  var days=dates.length;
   if(heatSelMonth!==viewM) heatSel=null;
   var by={}, byInc={}, max=0;
   s.items.forEach(function(it){
     if(!it.date) return;
-    var d=+it.date.slice(8,10); if(!d) return;
+    var d=dates.indexOf(it.date)+1; if(d<=0) return;
     if((it.type||'exp')==='exp'){
       by[d]=round2((by[d]||0)+it.amount);
       if(by[d]>max) max=by[d];
@@ -1330,31 +1446,32 @@ function renderHeat(){
       byInc[d]=round2((byInc[d]||0)+it.amount);
     }
   });
-  var first=new Date(viewM+'-01T00:00:00');
+  var first=new Date(dates[0]+'T00:00:00');
   var offset=(first.getDay()+6)%7;
   var cells='';
   ['一','二','三','四','五','六','日'].forEach(function(w){cells+='<span class="hdow">'+w+'</span>';});
   for(var i=0;i<offset;i++) cells+='<span class="hcell l0" aria-hidden="true"></span>';
-  var todayN=(viewM===THIS_MONTH)?new Date().getDate():0;
+  var todayKey=ymd(today());
   for(var d=1;d<=days;d++){
     var amt=by[d]||0, inc=byInc[d]||0;
     var lv=amt>0?Math.min(4,Math.max(1,Math.ceil(amt/max*4))):0;
-    var tip=ymLabel(viewM)+' '+d+' 日 · '+(amt>0?'支出 ¥'+money(amt):'暂无支出')+(inc>0?' · 收入 ¥'+money(inc):'');
+    var key=dates[d-1];
+    var tip=key.slice(5).replace('-','/')+' · '+(amt>0?'支出 ¥'+money(amt):'暂无支出')+(inc>0?' · 收入 ¥'+money(inc):'');
     var on=(heatSel===d&&heatSelMonth===viewM);
-    cells+='<button type="button" class="hcell l'+lv+(d===todayN?' today':'')+(on?' sel':'')+'" data-hday="'+d+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" aria-pressed="'+(on?'true':'false')+'">'+d+'</button>';
+    cells+='<button type="button" class="hcell l'+lv+(key===todayKey?' today':'')+(on?' sel':'')+'" data-hday="'+d+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" aria-pressed="'+(on?'true':'false')+'">'+(+key.slice(8,10))+'</button>';
   }
   var tail=(offset+days)%7;
   if(tail) for(var j=tail;j<7;j++) cells+='<span class="hcell l0" aria-hidden="true"></span>';
   $('heatGrid').innerHTML=cells;
   var expN=s.items.filter(function(it){return (it.type||'exp')==='exp';}).length;
-  $('heatMonth').textContent=m+' 月 · '+expN+' 笔支出';
+  $('heatMonth').textContent=periodShort(viewM)+' · '+expN+' 笔支出';
   $('heatMax').textContent=max>0?'最高 ¥'+money(max):'暂无支出';
   renderHeatDay(s);
 }
 function renderReport(){
-  var s=stats(viewM), m=+viewM.slice(5,7);
-  $('rTitle').textContent=m+' 月收支月报';
-  $('rSub').textContent=ymLabel(viewM)+' · '+s.items.length+' 笔'+(s.isNow?' · 进行中，数据实时更新':' · 已结账，结余已转入下月');
+  var s=stats(viewM);
+  $('rTitle').textContent=(paydayNum()>1?periodShort(viewM):((+viewM.slice(5,7))+' 月'))+'收支月报';
+  $('rSub').textContent=periodTitle(viewM)+' · '+s.items.length+' 笔'+(s.isNow?' · 进行中，数据实时更新':' · 已结账，结余已转入下期');
   $('rSealText').textContent=s.isNow?'进行中':'已结账';
   $('rSeal').className='seal'+(s.isNow?' live':'');
 
@@ -1391,7 +1508,7 @@ function renderReport(){
     if(restTotal>0.005){
       var rp=s.out>0?restTotal/s.out*100:0;
       html+='<li><span class="rn" style="color:var(--muted)">其他 '+(cats.length>3?cats.length-3:0)+' 类</span>'
-        +'<span class="rbar"><i style="width:'+rp+'%;background:#E6D5D9"></i></span>'
+        +'<span class="rbar"><i style="width:'+rp+'%;background:var(--muted-bar)"></i></span>'
         +'<span class="rv">¥'+money(restTotal)+' · '+Math.round(rp)+'%</span></li>';
     }
   }
@@ -1537,7 +1654,7 @@ function toast(msg,kind){
   toastEl.setAttribute('data-kind',k);
   toastEl.classList.add('on');
   clearTimeout(toastTimer);
-  var dur=txt.length>22?2800:2100;
+  var dur=txt.length>22?TUNING.toastWarnMs:TUNING.toastMs;
   toastTimer=setTimeout(function(){toastEl.classList.remove('on');},dur);
 }
 
@@ -1566,7 +1683,7 @@ function addEntry(raw,quiet,keepUndo,forcedCat,opts){
     state.items.push(mkRec(aa.selfItem,0));
     aa.lendItems.forEach(function(li,idx){ state.items.push(mkRec(li,idx+1)); });
     if(typeof raw!=='string'&&inp) inp.value='';
-    viewM=d0.slice(0,7); tab='exp'; catFilter=null;
+    viewM=periodKeyOf(d0); tab='exp'; catFilter=null;
     save(); render();
     if(!keepUndo){
       lastUndo={fn:function(){
@@ -1667,9 +1784,9 @@ function commitParsed(p,raw,quiet,keepUndo,forcedCat){
     }
   }
 
-  freshId=newId; listAnim=true;
-  setTimeout(function(){ freshId=null; },1500);
-  viewM=t.slice(0,7);
+  freshId=newId; listAnim=true; lastCommitId=newId;
+  setTimeout(function(){ freshId=null; },TUNING.freshMs);
+  viewM=periodKeyOf(t);
   tab=p.type==='inc'?'inc':(isAdj||isTransfer)?'adj':'exp';
   if(typeof raw!=='string'&&inp) inp.value='';
   editingId=null;
@@ -1699,7 +1816,10 @@ function commitParsed(p,raw,quiet,keepUndo,forcedCat){
     }};
     showUndo(msg);
   }else if(!keepUndo){
-    hideUndo();
+    /* 普通记账也给撤销：点一下就能把刚记的这笔（含退款/手续费联动）回滚 */
+    var undoId=newId;
+    lastUndo={fn:function(){ deleteLedgerEntry(undoId); }};
+    showUndo(msg,title);
   }
   return true;
 }
@@ -1740,6 +1860,75 @@ function deleteLedgerEntry(id){
   hideUndo();
   save(); render();
   return true;
+}
+
+/* 修改账目统一入口：金额下限、退款上限、账户联动、提现手续费与免额重算都收在这里
+   返回 {ok:true,item} 或 {error:'原因'}；调用方负责 save/render。 */
+function findLedgerItem(id){
+  var hit=null;
+  state.items.forEach(function(x){ if(x&&x.id===id) hit=x; });
+  return hit;
+}
+function isWithdrawEntry(it){
+  return !!(it&&it.type==='transfer'&&(it.from==='wechat'||it.from==='alipay')&&it.to==='bank');
+}
+/* 拆掉提现的联动：删手续费、按当初用掉的免额回补 */
+function unwindWithdraw(it){
+  var used=Number(it.quotaUsed)||0;
+  if(used>0&&it.from){
+    state.withdrawQuota=normWithdrawQuota(state.withdrawQuota);
+    state.withdrawQuota[it.from]=round2((state.withdrawQuota[it.from]||0)+used);
+  }
+  delete it.quotaUsed;
+  state.items=state.items.filter(function(x){ return !(x&&x.feeFor===it.id); });
+}
+/* 按当前金额重新扣免额并生成手续费 */
+function applyWithdraw(it){
+  if(!isWithdrawEntry(it)) return;
+  state.withdrawQuota=normWithdrawQuota(state.withdrawQuota);
+  var info=CALC.calcWithdrawFee(it.from,it.to,it.amount,state.withdrawQuota[it.from]||0);
+  state.withdrawQuota[it.from]=info.remainQuota;
+  it.quotaUsed=round2(info.freeUsed||0);
+  if(info.fee>0){
+    state.items.push({
+      id:'u'+Date.now()+Math.random().toString(36).slice(2,6)+'f',
+      type:'exp',cat:'fee',ch:it.from,from:null,to:null,amount:info.fee,date:it.date,
+      note:(CHMAP[it.from]?CHMAP[it.from].name:'')+'提现手续费',
+      dir:null,person:'',adjustMode:null,feeFor:it.id,t:Date.now()+1
+    });
+  }
+}
+function mutateLedgerEntry(id,patch){
+  patch=patch||{};
+  var it=findLedgerItem(id);
+  if(!it) return {error:'没找到这笔账'};
+  if(it.feeFor) return {error:'提现手续费与提现绑定，请改那笔提现或整笔删除'};
+  if(it.type==='adjust') return {error:'余额校准/补记不能改金额或账户，请先删除再重记'};
+  if(patch.type&&patch.type!==it.type) return {error:'不支持直接改收支类型，请删除后重记'};
+  var refunded=CALC.refundedSumOf(state.items,id);
+  var nextAmount=patch.amount!==undefined?toAmount(patch.amount):it.amount;
+  if(nextAmount==null) return {error:'金额不合法'};
+  if(refunded>0&&nextAmount+0.005<refunded) return {error:'金额不能低于已退款 ¥'+money(refunded)};
+  if(it.refundOf){
+    var orig=findLedgerItem(it.refundOf);
+    if(orig&&nextAmount>orig.amount+0.005) return {error:'退款金额不能超过原单 ¥'+money(orig.amount)};
+  }
+  if(patch.channel&&!CHMAP[patch.channel]) return {error:'账户不存在'};
+  var wasWd=isWithdrawEntry(it);
+  if(wasWd) unwindWithdraw(it);
+  if(patch.amount!==undefined) it.amount=nextAmount;
+  if(patch.channel&&patch.channel!==it.ch){
+    if(it.type==='transfer'){ it.to=patch.channel; it.ch=patch.channel; }
+    else{
+      it.ch=patch.channel;
+      /* 原单换账户，退款记录跟着换，免得分回两个渠道 */
+      state.items.forEach(function(x){ if(x&&x.refundOf===id) x.ch=patch.channel; });
+    }
+  }
+  if(patch.cat&&it.type!=='transfer'&&CATALL[patch.cat]) it.cat=patch.cat;
+  if(typeof patch.note==='string') it.note=patch.note.slice(0,14);
+  applyWithdraw(it);
+  return {ok:true,item:it};
 }
 
 var pageTurnTimer=null;
@@ -1789,7 +1978,7 @@ async function aiParseEntry(text){
   var ctrl=null,timer=null;
   if(typeof AbortController!=='undefined'){
     ctrl=new AbortController();
-    timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },12000);
+    timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },TUNING.aiParseTimeoutMs);
   }
   try{
     var res=await fetch(AI_ENDPOINT,{
@@ -1811,8 +2000,10 @@ async function aiParseEntry(text){
     var obj=JSON.parse(raw);
     if(!obj||obj.error) return null;
     var amt=Number(obj.amount);
-    var type=obj.type==='quota'?'quota':(obj.type==='inc'?'inc':'exp');
-    if(!isFinite(amt)||(type==='quota'?amt<0:amt<=0)||amt>1e7) return null;
+    /* 类型只认 exp/inc/quota：模型给出 transfer/adjust 等一律判失败，避免被当成支出记进账本 */
+    var type=obj.type==='quota'?'quota':(obj.type==='inc'?'inc':(obj.type==='exp'||!obj.type?'exp':''));
+    if(!type) return null;
+    if(!isFinite(amt)||(type==='quota'?amt<0:amt<=0)||amt>1e6) return null;
     var cat='';
     CAT_ORDER.forEach(function(id){
       if(cat&&CATALL[cat]&&cat===id) return;
@@ -1829,7 +2020,7 @@ async function aiParseEntry(text){
     });
     if(!ch) ch=(type==='inc'?DEFCH.inc:DEFCH.exp)||'bank';
     var date='';
-    if(obj.date&&/^\d{4}-\d{2}-\d{2}$/.test(obj.date)) date=obj.date;
+    if(obj.date&&validDate(obj.date)) date=obj.date;
     if(type==='quota'){
       /* 免额只对微信/支付宝有意义；模型给出其他账户时宁可判失败，也不写入无效的 quota 账目 */
       if(ch!=='wechat'&&ch!=='alipay') return null;
@@ -1848,6 +2039,8 @@ async function aiParseEntry(text){
 var AI_ENDPOINT='https://api.deepseek.com/chat/completions';
 var AI_CFG_KEY='pink-ledger-ai';
 var AI_DEFAULT={key:'',model:'deepseek-flash',full:false};
+/* 模型显示名集中一处，加新模型只改这里 */
+var AI_MODEL_LABELS={ 'deepseek-flash':'轻快模型（Flash）', 'deepseek-v4-pro':'旗舰模型（V4 Pro）' };
 
 function loadAI(){
   try{
@@ -1884,7 +2077,7 @@ var SYSTEM_PROMPT=[
 '执行：能直接做的先做，做完用一句话说明结果。只有金额缺失、对象不明、借贷方向不清或删除目标不唯一时，才问一个具体问题；不要反复确认。',
 '数据：所有金额、余额、占比、笔数必须来自工具返回；不得心算、估算、补全或编造。工具报错时直说哪一步没完成，不要假装成功。',
 '记账：用户要记、改、删时，先调用对应工具；改账前先用 list_entries 找到目标，删除一轮最多一笔。若刚记的一笔需要修正分类、账户或金额，直接调用 update_entry 修改，禁止删除重记或重复调用 add_entry。不要复述整张账本。',
-'方向：用户说「现金加94.2」「这里还有10块现金」，是余额补记（adjust），只调整账户余额、不算收入；「银行卡转微信100」是内部转账（transfer），两边账户各加减。微信/支付宝提现到银行卡会先扣免费提现额度，超出按 0.1% 计费（微信最低 ¥0.01、支付宝最低 ¥0.10）；说「微信免费提现余额 1000元」可设置免费额度；点开支出账目可一键「退回原渠道」。',
+'方向：用户说「现金加94.2」「这里还有10块现金」，是余额补记（adjust），只调整账户余额、不算收入；「银行卡转微信100」是内部转账（transfer），两边账户各加减。微信/支付宝提现到银行卡会先扣免费提现额度，超出按 0.1% 计费（微信最低 ¥0.01、支付宝最低 ¥0.10）；说「微信免费提现余额 1000元」「免额再加 200」时调 set_quota，不要走 add_entry；点开支出账目可一键「退回原渠道」。',
 '术语：界面把微信、支付宝、银行卡、现金称为「账户」，统一说账户，不说钱袋或渠道；「本月储蓄」指计划存下的金额。',
 '分类与账户由工具的解析器决定；你不负责算分分捐、笔笔攒，也不负责算结转。',
 '分类：支出 12 个大类——食品餐饮、购物消费、出行交通、休闲娱乐、中长途旅游、居家生活、文化教育、送礼人情、健康医疗、保险保障、金融成本、其他；每类下有若干小类（外卖、奶茶、打车、房租、会员…）。只说了大类就落该大类默认小类，拿不准归其他。',
@@ -1906,6 +2099,11 @@ SYSTEM_PROMPT,
 '删除和借贷边界不变：删除一次最多一笔，指代不清先问；人名借贷方向不确定先问。'
 ].join('\n');
 
+/* 外观预设名单从 theme.js 读取，提示词和工具描述都跟着它走，不再各写一份 */
+function accentNames(){
+  var list=(typeof LedgerTheme!=='undefined'&&Array.isArray(LedgerTheme.ACCENT_PRESETS))?LedgerTheme.ACCENT_PRESETS:[];
+  return list.map(function(p){ return p[0]; }).join('、')||'玫瑰、茶金、青蓝、松绿、暮紫、墨灰';
+}
 var TOOLS=[
  {type:'function',function:{name:'finance_snapshot',description:'读取当前月份与四个账户的余额、收支、可用金额、借贷往来。任何涉及"多少""还剩""占比"的问题都要先调它。',parameters:{type:'object',properties:{},required:[]}}},
  {type:'function',function:{name:'list_entries',description:'列出某月账目明细，可按收支类型和关键词过滤。',parameters:{type:'object',properties:{
@@ -1936,8 +2134,13 @@ var TOOLS=[
     amount:{type:'number',description:'之后支付宝每笔付款另存的金额'},
     on:{type:'boolean',description:'笔笔攒开关'}
   },required:[]}}},
- {type:'function',function:{name:'tune_ui',description:'调整页面外观：强调色、圆角。强调色只支持玫瑰、茶金、青蓝三套预设，不再接受任意色号或自造颜色。',parameters:{type:'object',properties:{
-    accent:{type:'string',description:'强调色，只可传 玫瑰 / 茶金 / 青蓝，或对应的 #C25A6E / #A8813F / #3E7C8A'},
+ {type:'function',function:{name:'set_quota',description:'设置微信/支付宝的免费提现额度。用户说「微信免费提现余额还有 X」「把免额设成 X」时用。',parameters:{type:'object',properties:{
+    channel:{type:'string',enum:['wechat','alipay'],description:'wechat 微信，alipay 支付宝'},
+    amount:{type:'number',description:'额度金额（元）'},
+    mode:{type:'string',enum:['set','add','sub'],description:'set 直接设为该值，add 增加，sub 减少；默认 set'}
+  },required:['channel','amount']}}},
+ {type:'function',function:{name:'tune_ui',description:'调整页面外观：强调色、圆角。强调色只支持'+accentNames()+'这些预设，不再接受任意色号或自造颜色。',parameters:{type:'object',properties:{
+    accent:{type:'string',description:'强调色，只可传 '+accentNames()+'，或对应预设色号'},
     radius:{type:'number',description:'圆角像素，6 到 20'}
   },required:[]}}}
 ];
@@ -2010,29 +2213,34 @@ function execTool(name,args){
   if(name==='add_entry'){
     var p=parseText(args.text||'');
     if(!p) return {error:'解析失败：没找到金额。请让用户写成「名称 金额 账户」'};
-    if(args.category&&p.type!=='adjust'&&p.type!=='transfer'){
+    if(args.category&&p.type!=='adjust'&&p.type!=='transfer'&&p.type!=='quota'){
       var want=resolveCat(args.category,p.type);
       /* 用户原话里已经有明确小类词时，解析器优先；AI 只补它没认出的分类 */
       if(want && (!p.catStrong || want===p.cat)) p.cat=want;
     }
     var d=p.date||ymd(today());
+    if(p.type==='quota'){
+      /* 免额不是账目，单独返回，不生成卡片也不进 items */
+      var okQ0=commitParsed(p,null,true,true,null);
+      if(!okQ0) return {error:'免额设置失败，只支持微信或支付宝'};
+      return {ok:true,quota:normWithdrawQuota(state.withdrawQuota),channel:p.ch};
+    }
     var sig=[p.type,p.amount,p.ch,d,(p.note||'')].join('|');
     if(window.__turnAddedSigs&&window.__turnAddedSigs[sig]){
       var dupId=window.__turnAddedSigs[sig];
-      var dupIt=state.items.find(function(x){ return x.id===dupId; });
+      var dupIt=findLedgerItem(dupId);
       if(dupIt){
         return {ok:true,deduplicated:true,added:ensureItem(dupIt),balances:balancesThrough(THIS_MONTH),closing:totalThrough(THIS_MONTH)};
       }
     }
-    var newAiId='a'+Date.now()+Math.random().toString(36).slice(2,6);
-    if(window.__turnAddedSigs) window.__turnAddedSigs[sig]=newAiId;
-    state.items.push({
-      id:newAiId,
-      type:p.type,cat:p.cat,ch:p.ch,from:p.from||null,to:p.to||null,amount:p.amount,date:d,note:p.note,
-      dir:p.dir,person:p.person,adjustMode:p.adjustMode||null,tags:(Array.isArray(p.tags)&&p.tags.length?p.tags:undefined),t:Date.now()
-    });
-    viewM=d.slice(0,7); aiTouched++; save(); render();
-    var added=state.items[state.items.length-1], cadd=CATALL[p.cat]||{};
+    /* 与手动记账共用同一条落账路径：提现扣免额、手续费、分分捐、周期判断全部一致 */
+    var okAdd=commitParsed(p,null,true,true,null);
+    if(!okAdd) return {error:'这笔没能落账，请确认金额与账户'};
+    var addedId=lastCommitId;
+    if(window.__turnAddedSigs) window.__turnAddedSigs[sig]=addedId;
+    var added=findLedgerItem(addedId);
+    if(!added) return {error:'落账后没找到这笔，请刷新后重试'};
+    var cadd=CATALL[p.cat]||{};
     var isAdj=p.type==='adjust', isTransfer=p.type==='transfer';
     var addTitle=isAdj?(p.adjustMode==='set'?'已校准':'已补记'):isTransfer?'已转账':'已入账';
     var addTags=isTransfer
@@ -2043,26 +2251,36 @@ function execTool(name,args){
       : (function(){var bv=balancesThrough(THIS_MONTH)[p.ch];return '账户余额 '+(bv<0?'−¥':'¥')+money(bv);})();
     queueOp({kind:'add',entryId:added.id,title:addTitle,sign:isTransfer?'':(p.type==='inc'||isAdj?(p.adjustMode==='set'?'=':'+'):'-'),amount:p.amount,
       tags:addTags,foot:addFoot,
-      undo:function(){ state.items=state.items.filter(function(x){return x.id!==added.id;}); }});
-    return {ok:true,added:ensureItem(state.items[state.items.length-1]),
-      balances:balancesThrough(THIS_MONTH), closing:totalThrough(THIS_MONTH)};
+      undo:function(){ deleteLedgerEntry(added.id); }});
+    return {ok:true,added:ensureItem(added),
+      balances:balancesThrough(THIS_MONTH), closing:totalThrough(THIS_MONTH),
+      withdrawQuota:normWithdrawQuota(state.withdrawQuota)};
+  }
+
+  if(name==='set_quota'){
+    var qch=args.channel==='alipay'?'alipay':(args.channel==='wechat'?'wechat':null);
+    if(!qch) return {error:'免额只支持微信或支付宝'};
+    var qAmt=toAmount(args.amount);
+    if(qAmt==null) return {error:'额度金额不合法'};
+    var qMode=(args.mode==='add'||args.mode==='sub')?args.mode:'set';
+    var okQ=commitParsed({type:'quota',quotaMode:qMode,ch:qch,amount:qAmt,date:'',note:'',tags:[]},null,true,true,null);
+    if(!okQ) return {error:'设置免额失败'};
+    return {ok:true,channel:qch,withdrawQuota:normWithdrawQuota(state.withdrawQuota)};
   }
 
   if(name==='update_entry'){
-    var it=null;
-    state.items.forEach(function(x){ if(x.id===args.id) it=x; });
+    var it=findLedgerItem(args.id);
     if(!it) return {error:'没找到这个 id'};
-    var oldIt={amount:it.amount,ch:it.ch,cat:it.cat,note:it.note||'',from:it.from||null,to:it.to||null};
-    if(typeof args.amount==='number') it.amount=round2(args.amount);
-    if(args.channel&&CHMAP[args.channel]){
-      it.ch=args.channel;
-      if(it.type==='transfer') it.to=args.channel;
-    }
-    if(args.category&&it.type!=='adjust'&&it.type!=='transfer'){
-      var want=resolveCat(args.category,it.type);
-      if(want) it.cat=want;
-    }
-    if(typeof args.note==='string') it.note=args.note.slice(0,14);
+    var catNew=null;
+    if(args.category&&it.type!=='adjust'&&it.type!=='transfer') catNew=resolveCat(args.category,it.type);
+    var snapEdit=JSON.stringify({items:state.items,withdrawQuota:state.withdrawQuota,assets:state.assets||[]});
+    var rEdit=mutateLedgerEntry(args.id,{
+      amount:typeof args.amount==='number'?args.amount:undefined,
+      channel:args.channel||undefined,
+      cat:catNew||undefined,
+      note:typeof args.note==='string'?args.note:undefined
+    });
+    if(rEdit.error) return {error:rEdit.error};
     aiTouched++; save(); render();
     var cupd=CATALL[it.cat]||{};
     var isEditAdj=it.type==='adjust', isEditTransfer=it.type==='transfer';
@@ -2070,29 +2288,38 @@ function execTool(name,args){
       tags:isEditTransfer?[(CHMAP[it.from]?CHMAP[it.from].name:'?')+' → '+(CHMAP[it.to]?CHMAP[it.to].name:'?'),it.date.slice(5).replace('-','/')]
         :[isEditAdj?'余额补记':(cupd.pname?cupd.pname+' › '+cupd.name:(cupd.name||'')),CHMAP[it.ch].name,it.date.slice(5).replace('-','/')],
       foot:(function(){var bv=balancesThrough(THIS_MONTH)[it.ch];return '账户余额 '+(bv<0?'−¥':'¥')+money(bv);})(),
-      undo:function(){ it.amount=oldIt.amount; it.ch=oldIt.ch; it.cat=oldIt.cat; it.note=oldIt.note; it.from=oldIt.from; it.to=oldIt.to; }});
+      undo:function(){
+        var s=JSON.parse(snapEdit);
+        state.items=s.items; state.withdrawQuota=s.withdrawQuota; state.assets=s.assets;
+      }});
     return {ok:true,updated:ensureItem(it),balances:balancesThrough(THIS_MONTH)};
   }
 
   if(name==='delete_entry'){
-    var found=null;
-    state.items.forEach(function(x){ if(x.id===args.id) found=x; });
+    var found=findLedgerItem(args.id);
     if(!found) return {error:'没找到这个 id'};
-    state.items=state.items.filter(function(x){return x.id!==args.id;});
-    aiTouched++; save(); render();
-    var cdel=CATALL[found.cat]||{}, snapd=JSON.parse(JSON.stringify(found));
-    queueOp({kind:'del',entryId:found.id,title:'已删除',sign:found.type==='transfer'?'':'-',amount:found.amount,
-      tags:[(cdel.pname?cdel.pname+' › '+cdel.name:(cdel.name||'')),CHMAP[found.ch].name,found.date.slice(5).replace('-','/')],
+    var snapDel=JSON.stringify({items:state.items,withdrawQuota:state.withdrawQuota,assets:state.assets||[]});
+    var delSnap=JSON.parse(JSON.stringify(found));
+    aiTouched++;
+    /* 走统一删除：退款、提现手续费、已用免额一起处理 */
+    deleteLedgerEntry(args.id);
+    var cdel=CATALL[delSnap.cat]||{};
+    queueOp({kind:'del',entryId:delSnap.id,title:'已删除',sign:delSnap.type==='transfer'?'':'-',amount:delSnap.amount,
+      tags:[(cdel.pname?cdel.pname+' › '+cdel.name:(cdel.name||'')),CHMAP[delSnap.ch].name,delSnap.date.slice(5).replace('-','/')],
       foot:'删了可以撤销',
-      undo:function(){ state.items.push(snapd); }});
-    return {ok:true,deleted:ensureItem(found),balances:balancesThrough(THIS_MONTH)};
+      undo:function(){
+        var s=JSON.parse(snapDel);
+        state.items=s.items; state.withdrawQuota=s.withdrawQuota; state.assets=s.assets;
+      }});
+    return {ok:true,deleted:ensureItem(delSnap),balances:balancesThrough(THIS_MONTH)};
   }
 
   if(name==='set_plan'){
     if(typeof args.must_save==='number'){
       state.mustSave=round2(Math.max(0,args.must_save)); aiTouched++; save(); render();
     }
-    if(args.month&&/^\d{4}-\d{2}$/.test(args.month)){ viewM=args.month; render(); }
+    if(args.month&&validYm(args.month)){ viewM=args.month; render(); }
+    else if(args.month) return {error:'月份格式应为 YYYY-MM（01–12）'};
     return {ok:true,must_save:state.mustSave,viewing:viewM};
   }
 
@@ -2129,7 +2356,7 @@ function execTool(name,args){
     var changed=false;
     if(args.accent!==undefined){
       var c=normalizeAccentInput(args.accent);
-      if(!c) return {error:'只保留玫瑰、茶金、青蓝三套预设色；可以说「玫瑰」「茶金」「青蓝」。',accent:accentPref()||null};
+      if(!c) return {error:'强调色只支持预设：'+accentNames(),accent:accentPref()||null};
       applyAccent(c,true);
       changed=true;
     }
@@ -2290,10 +2517,11 @@ function collapseOps(ops){
     if(prev.kind==='add'&&op.kind==='del'){
       var idx=out.indexOf(prev); if(idx>=0) out.splice(idx,1);
       delete byId[op.entryId];
-    }else if(prev.kind==='add'&&op.kind==='edit'){
-      prev.amount=op.amount; prev.sign=op.sign; prev.tags=op.tags; prev.foot=op.foot;
-    }else if(prev.kind==='edit'&&op.kind==='edit'){
-      prev.amount=op.amount; prev.sign=op.sign; prev.tags=op.tags; prev.foot=op.foot;
+    }else if((prev.kind==='add'||prev.kind==='edit')&&op.kind==='edit'){
+      prev.amount=op.amount; prev.sign=op.sign; prev.tags=op.tags; prev.foot=op.foot; prev.title=op.title||prev.title;
+      /* 合并后撤销要能把两段一起回滚：先撤后一次编辑，再撤先前那一步 */
+      var prevUndo=prev.undo, nextUndo=op.undo;
+      prev.undo=function(){ try{ nextUndo&&nextUndo(); }catch(e){} try{ prevUndo&&prevUndo(); }catch(e){} };
     }else if(prev.kind==='edit'&&op.kind==='del'){
       var idx2=out.indexOf(prev); if(idx2>=0) out.splice(idx2,1);
       byId[op.entryId]=op; out.push(op);
@@ -2338,14 +2566,15 @@ function localCmd(text){
   if((m=text.match(/^(?:把)?\s*(.{1,10}?)\s*(?:改成|改为|改|变成)\s*(\d+(?:\.\d+)?)/))){
     var it=findItem(m[1]);
     if(!it) return '没找到「'+m[1]+'」，说具体点，比如「把今天的奶茶改成 12」。';
-    it.amount=round2(parseFloat(m[2])); save(); render();
+    var rEdit=mutateLedgerEntry(it.id,{amount:parseFloat(m[2])});
+    if(rEdit.error) return rEdit.error;
+    save(); render();
     return '改好了：「'+((CATALL[it.cat]||{}).name||'那笔')+'」现在是 ¥'+money(it.amount)+'，余额已重算。';
   }
   if((m=text.match(/^删(?:掉|除)?\s*(.{1,10})/))){
     var d=findItem(m[1]);
     if(!d) return '没找到「'+m[1]+'」，我不乱删。';
-    state.items=state.items.filter(function(x){return x.id!==d.id;});
-    save(); render();
+    deleteLedgerEntry(d.id);
     return '删掉了「'+((CATALL[d.cat]||{}).name||'那笔')+' ¥'+money(d.amount)+'」。';
   }
   /* 借贷先问：「张三还欠我多少钱」同时含「多少」，不能被总余额查询截走 */
@@ -2445,11 +2674,11 @@ async function askAI(text){
   var ctrl=null, timer=null;
   if(typeof AbortController!=='undefined'){
     ctrl=new AbortController();
-    timer=setTimeout(function(){try{ctrl.abort();}catch(e){}},full?52000:38000);
+    timer=setTimeout(function(){try{ctrl.abort();}catch(e){}},full?TUNING.aiChatFullTimeoutMs:TUNING.aiChatTimeoutMs);
   }
 
   var touched0=aiTouched;
-  var maxRounds=full?6:5;
+  var maxRounds=full?TUNING.aiChatFullRounds:TUNING.aiChatRounds;
   var seenCalls={};
   for(var round=0;round<maxRounds;round++){
     var isLastRound=(round===maxRounds-1);
@@ -2517,7 +2746,7 @@ async function sendChat(text){
   var reply=null, gated=false;
   var touchedBefore=aiTouched;
   try{
-    if(aiDown && Date.now()-(aiDownAt||0)<45000){ gated=true; throw new Error('gated'); }
+    if(aiDown && Date.now()-(aiDownAt||0)<TUNING.aiDownCooldownMs){ gated=true; throw new Error('gated'); }
     reply=await askAI(text);
   }catch(e){
     aiThinking(false);
@@ -2812,7 +3041,7 @@ function bindAI(){
       aiCfg.model=m.getAttribute('data-model')||AI_DEFAULT.model;
       saveAI();
       if($('aiModelTag')) $('aiModelTag').textContent=aiCfg.model;
-      toast(aiCfg.model==='deepseek-v4-pro'?'已切换为旗舰模型（V4 Pro）':'已切换为轻快模型（Flash）','info');
+      toast('已切换为'+(AI_MODEL_LABELS[aiCfg.model]||aiCfg.model),'info');
     });
   });
   $('aiFullSw').addEventListener('click',function(){
@@ -2974,7 +3203,14 @@ function bindAI(){
       return {t:b.text,l:b.label,a:round2(b.amount),c:b.cat,h:b.ch,y:b.cycle,d:b.day,e:b.enabled?1:0};
     })));
     var tplEnc=encodeURIComponent(JSON.stringify(TPLS.map(function(t){return {t:t.text,l:t.label,m:t.mode==='exp'?'e':(t.mode==='inc'?'i':'')};})));
-    return 'PL5|'+bs+'|'+round2(state.mustSave||0)+'|'+encodeBookPrefs(bookPrefs())+'|'+encodeDons()+'|'+body+'|'+billsEnc+'|'+tplEnc+(linkEnc?'|'+linkEnc:'');
+    /* 标签按行号写入第 9 段（可选），旧版本读备份会忽略，新版本恢复后标签不丢 */
+    var tagMeta={};
+    state.items.forEach(function(it,i){
+      if(Array.isArray(it&&it.tags)&&it.tags.length) tagMeta[i]=it.tags.slice(0,6);
+    });
+    var tagEnc=objKeys(tagMeta).length?encodeURIComponent(JSON.stringify(tagMeta)):'';
+    return 'PL5|'+bs+'|'+round2(state.mustSave||0)+'|'+encodeBookPrefs(bookPrefs())+'|'+encodeDons()+'|'+body+'|'+billsEnc+'|'+tplEnc
+      +'|'+linkEnc+'|'+tagEnc;
   }
   function decBook(str){
     str=String(str||'').trim();
@@ -3043,6 +3279,18 @@ function bindAI(){
                 if(typeof m.f==='number'&&items3[m.f]) dst.feeFor=items3[m.f].id;
                 var qv=parseFloat(m.q);
                 if(isFinite(qv)&&qv>0) dst.quotaUsed=round2(qv);
+              });
+            }
+          }catch(e){}
+        }
+        /* 第 9 段：按行号还原标签 */
+        if(s3[8]){
+          try{
+            var tm2=JSON.parse(decodeURIComponent(s3[8]));
+            if(tm2&&typeof tm2==='object'){
+              objKeys(tm2).forEach(function(ri){
+                var tdst=items3[parseInt(ri,10)], tg=tm2[ri];
+                if(tdst&&Array.isArray(tg)&&tg.length) tdst.tags=tg.map(function(x){return String(x).slice(0,8);}).slice(0,6);
               });
             }
           }catch(e){}
@@ -3188,10 +3436,10 @@ function bindAI(){
     });
     return '\uFEFF'+lines.join('\r\n')+'\r\n';
   }
-  function buildJsonBackup(){
-    return JSON.stringify({
+  function jsonBookObj(){
+    return {
       format:'lengshao-ledger-json',
-      version:($('vVer')&&$('vVer').getAttribute('data-ver'))||'v'+VER,
+      version:'v'+(($('vVer')&&$('vVer').getAttribute('data-ver'))||VER),
       exportedAt:new Date().toISOString(),
       pl5:encBook(),
       summary:{
@@ -3210,6 +3458,8 @@ function bindAI(){
         bbz:state.bbz,
         bbzOut:state.bbzOut||[],
         bbzManual:state.bbzManual||[],
+        donFrom:state.donFrom||'',
+        bbzFrom:state.bbzFrom||'',
         customChannels:CH.filter(function(c){return LedgerCatalog.BUILTIN_CH_IDS.indexOf(c.id)<0;}),
         customRules:loadCustomRules(),
         bills:state.bills,
@@ -3222,7 +3472,18 @@ function bindAI(){
         templates:TPLS,
         items:state.items
       }
-    },null,2);
+    };
+  }
+  function buildJsonBackup(){
+    return JSON.stringify(jsonBookObj(),null,2);
+  }
+  /* 云端上传用紧凑格式，体积约减四成，避免长账本撞上服务端上限 */
+  function buildCloudPayload(){
+    var txt=JSON.stringify(jsonBookObj());
+    if(txt.length>TUNING.cloudMaxBytes){
+      throw new Error('账本已 '+Math.round(txt.length/1024)+'KB，超过云端单个备份上限，请先导出 JSON 备份并清理早期流水');
+    }
+    return txt;
   }
   function stageRestore(o,subText){
     pendingBook=o;
@@ -3311,6 +3572,8 @@ function bindAI(){
     state.wishes=Array.isArray(newWishes)?newWishes:prevWishes;
     state.jars=Array.isArray(newJars)?newJars:(state.jars||[]); state.assets=Array.isArray(newAssets)?newAssets:(state.assets||[]); if(newCapsules&&typeof newCapsules==='object') state.capsules=newCapsules;
     if(newPayday>=1&&newPayday<=28) state.payday=Math.round(newPayday);
+    /* 恢复后账期键可能随发薪日变化，视图回到当前账期 */
+    THIS_MONTH=curPeriodYm(); viewM=THIS_MONTH;
     state.withdrawQuota=normWithdrawQuota(newWQ||state.withdrawQuota);
     if(newItemTags&&typeof newItemTags==='object'){
       (state.items||[]).forEach(function(it){ if(it&&newItemTags[it.id]) it.tags=newItemTags[it.id]; });
@@ -3555,7 +3818,7 @@ function bindAI(){
   /* v4.0.2 零知识账号云同步：登录注册 + 每次记账自动云备份（保留最新 3 份，自动清理旧备份） */
   var SYNC_URL_KEY='pink-ledger-sync-url';
   var CLOUD_SESS_KEY='pink-ledger-cloud-session';
-  var _syncPromise=null, _autoSyncTimer=null, _cloudSnaps=[], _syncingNow=false;
+  var _syncPromise=null, _autoSyncTimer=null, _cloudSnaps=[], _syncingNow=false, _autoSyncErrShown=false;
   function getSyncUrl(){
     try{ return (localStorage.getItem(SYNC_URL_KEY)||'/api/sync').trim()||'/api/sync'; }catch(e){ return '/api/sync'; }
   }
@@ -3576,7 +3839,7 @@ function bindAI(){
     if(_syncPromise) return _syncPromise;
     _syncPromise=new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='assets/v5.14.3/lib/sync.js';
+      s.src=ASSET_BASE+'lib/sync.js';
       s.onload=function(){ typeof LedgerSync!=='undefined'?resolve(LedgerSync):reject(new Error('同步模块加载异常')); };
       s.onerror=function(){ _syncPromise=null; reject(new Error('同步模块加载失败，请检查网络')); };
       document.head.appendChild(s);
@@ -3688,7 +3951,7 @@ function bindAI(){
     }
     try{
       var lib=await ensureSyncLib();
-      var r=await lib.pushSnapshot(getSyncUrl(),sess,buildJsonBackup(),(state.items||[]).length,source||'auto');
+      var r=await lib.pushSnapshot(getSyncUrl(),sess,buildCloudPayload(),(state.items||[]).length,source||'auto');
       _cloudSnaps=r.snapshots||[];
       paintCloudUI();
       var note=(source==='auto'?'已自动帮你存好云端备份':'云端备份存好啦')+'（保留最近 '+_cloudSnaps.length+' 份）';
@@ -3697,7 +3960,9 @@ function bindAI(){
     }catch(err){
       var em=String(err&&err.message||err);
       setSyncStatus('备份失败：'+em,'err');
+      /* 自动备份失败也要让用户知道一次，免得以为一直在备份 */
       if(!silent) toast('云备份失败：'+em,'err');
+      else if(!_autoSyncErrShown){ _autoSyncErrShown=true; toast('自动云备份没成功：'+em+'（可到「账户」页手动重试）','warn'); }
     }finally{
       _syncingNow=false;
       if(!silent) setBtnBusy(btn,false);
@@ -3770,9 +4035,10 @@ function bindAI(){
     _inboxPulling=true;
     try{
       var lib=await ensureSyncLib();
-      var pending=await lib.pullInbox(getSyncUrl(),sess,true);
+      /* 只拉不删：先入账，成功的把 id 回传确认，失败的原样留在队列里 */
+      var pending=await lib.pullInbox(getSyncUrl(),sess,false);
       if(!pending||!pending.length) return 0;
-      var addedCount=0;
+      var addedCount=0, ackIds=[];
       var chNameMap={wx:'微信',wechat:'微信',ali:'支付宝',alipay:'支付宝',bank:'银行卡',cash:'现金'};
       var beforeLen=(state.items||[]).length;
       pending.forEach(function(entry){
@@ -3781,21 +4047,24 @@ function bindAI(){
           var it=entry.item;
           var amt=round2(parseFloat(it.amt)||0);
           if(!(amt>0)) return;
-          var d=/^\d{4}-\d{2}-\d{2}$/.test(it.date||'')?it.date:ymd(today());
+          var d=validDate(it.date)?it.date:ymd(today());
           var chTxt=chNameMap[it.ch]||'微信';
           var title=String(it.title||'截图入账').trim()||'截图入账';
           var prefix=it.type==='inc'?'收入 ':'';
           var line=d+' '+prefix+title+' '+amt+' '+chTxt;
-          addEntry(line,true,true,it.cat||'');
-          addedCount++;
+          var okS=addEntry(line,true,true,it.cat||'');
+          if(okS){ addedCount++; ackIds.push(entry.id); }
         }else if(entry.kind==='text'&&entry.text){
           var rawTxt=String(entry.text).trim();
           if(rawTxt){
-            addEntry(rawTxt,true,true);
-            addedCount++;
+            var okT=addEntry(rawTxt,true,true);
+            if(okT){ addedCount++; ackIds.push(entry.id); }
           }
         }
       });
+      if(ackIds.length){
+        try{ await lib.pullInbox(getSyncUrl(),sess,false,ackIds); }catch(e){}
+      }
       var realAdded=Math.max(0,(state.items||[]).length-beforeLen);
       if(realAdded>0||addedCount>0){
         toast('刚帮你把快捷指令里的 '+(realAdded||addedCount)+' 笔账自动记好啦','ok');
@@ -4123,6 +4392,7 @@ function bindAI(){
       var wantDelLogged=!!(oldSess&&$('migDelLoggedChk')&&$('migDelLoggedChk').checked);
       var oldUserIn=String(($('migOldUser')&&$('migOldUser').value)||'').trim();
       var oldTotpIn=String(($('migOldTotp')&&$('migOldTotp').value)||'').trim();
+      var oldPassIn=String(($('migOldPass')&&$('migOldPass').value)||'').trim();
       var btn=$('migSubmitBtn');
       setBtnBusy(btn,true,'迁移中…');
       try{
@@ -4142,9 +4412,11 @@ function bindAI(){
             await lib.deleteAccount(url,{user:oldSess.user,authHash:oldSess.authHash});
             oldDeleted=true;
           }catch(e){}
-        }else if(!oldSess&&oldUserIn&&/^\d{6}$/.test(oldTotpIn)&&oldUserIn.toLowerCase()!==newSess.user){
+        }else if(!oldSess&&oldUserIn&&oldPassIn&&oldUserIn.toLowerCase()!==newSess.user){
           try{
-            await lib.deleteAccount(url,{user:oldUserIn,totpCode:oldTotpIn});
+            /* 注销现在必须带原密码，动态码只在开了验证器时才需要 */
+            var oldC=await lib.deriveCreds(oldUserIn,oldPassIn);
+            await lib.deleteAccount(url,{user:oldC.user,authHash:oldC.authHash,totpCode:(/^\d{6}$/.test(oldTotpIn)?oldTotpIn:'')});
             oldDeleted=true;
           }catch(e){}
         }
@@ -4168,6 +4440,9 @@ function bindAI(){
     clearTimeout(_autoSyncTimer);
     setCloudSession(null);
     _cloudSnaps=[];
+    /* 退出后二级验证状态清零，徽章不能还显示「已开」 */
+    _cloudSecurity={totp:false,passkeys:[]};
+    paint2faBadge();
     paintCloudUI();
     updateInboxTip();
     setSyncStatus('已退出云端账号，手机里的账本都在，放心。','info');
@@ -4351,6 +4626,7 @@ function bindAI(){
       state.payday=v;
       inp.value=v;
       if(CALC.currentPeriodYm) viewM=CALC.currentPeriodYm(today(),v);
+      THIS_MONTH=curPeriodYm(); viewM=THIS_MONTH;
       save(); render(); paintPd();
       toast(v<=1?'已恢复为自然月账期':'发薪日账期已设为每月 '+v+' 号','ok');
     }
@@ -4786,7 +5062,7 @@ function bindAI(){
         sx=e.touches[0].clientX; sy=e.touches[0].clientY;
         swRow=e.target.closest('.row');
         dragging=false;
-        baseOffset=(swRow&&swRow.classList.contains('swiped'))?-106:0;
+        baseOffset=(swRow&&swRow.classList.contains('swiped'))?TUNING.swipeOpen:0;
         curOffset=baseOffset;
       },{passive:true});
       rowsBox.addEventListener('touchmove',function(e){
@@ -4801,12 +5077,14 @@ function bindAI(){
             });
           }else return;
         }
+        /* 横向拖动时压住页面滚动，否则抽屉会被一起带着上下动 */
+        if(e.cancelable) e.preventDefault();
         var next=baseOffset+dx;
         if(next>0) next=next*0.18;
-        if(next<-122) next=-122-(Math.abs(next+122)*0.18);
+        if(next<TUNING.swipeMax) next=TUNING.swipeMax-(Math.abs(next-TUNING.swipeMax)*0.18);
         curOffset=Math.round(next);
         applyRowShift(swRow,curOffset);
-      },{passive:true});
+      },{passive:false});
       rowsBox.addEventListener('touchend',function(){
         if(!swRow) return;
         if(dragging){
@@ -5658,7 +5936,7 @@ function bindAI(){
           var payer=pid===conf.mid?'我':esc(LedgerShared.displayName(pid,data,conf.mid));
           var meta, amount, tag;
           if(it.kind==='settle'){
-            var payeeName=it.payeeId?LedgerShared.displayName(it.payeeId,data,conf.mid):(payer==='我'?esc(st.otherName):'我');
+            var payeeName=it.payeeId?LedgerShared.displayName(it.payeeId,data,conf.mid):(payer==='我'?String(st.otherName||''):'我');
             if(it.payeeId===conf.mid) payeeName='我';
             meta=payer+' 已转给 '+esc(payeeName)+' · '+esc(it.date||'');
             amount='¥'+money(it.amount);
@@ -6039,17 +6317,19 @@ if(themeMq){
     if(pop.contains(e.target)||(b&&b.contains(e.target))) return;
     closeThemeMenu();
   });
-  function checkMonth(){
-    var nm=monthKey(today());
+  /* 账期跨期检测：统一一处，按发薪日算账期，不再用自然月 */
+  function syncPeriod(silent){
+    var nm=curPeriodYm();
     if(nm!==THIS_MONTH){
       var wasNow=(viewM===THIS_MONTH);
       THIS_MONTH=nm;
       if(wasNow) viewM=nm;
-      render(); toast('已切换至 '+ymLabel(nm),'info');
+      render();
+      if(!silent) toast('已切换到 '+periodTitle(nm),'info');
     }
   }
-  setInterval(checkMonth,60000);
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkMonth(); });
+  setInterval(function(){ syncPeriod(false); },60000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) syncPeriod(true); });
   var isSingle=!!document.querySelector('meta[name="ledger-single"]');
   var swOK=!isSingle&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1');
   /* 应用内更新横幅：检测新版本并一键刷新 */
@@ -6629,10 +6909,16 @@ if(themeMq){
       _saveInTimer=setTimeout(function(){ save(); renderBoard(); },180);
     }
   });
-  /* 版本记录：最新在前 */
-  var VER='5.14.3';
-  var VER_LABEL='5.14.3';
-  var VERLOG=[{"v": "5.14.3", "t": "模板可删除、方向跟随模板", "d": "2026-12-08", "pts": ["【模板能删了】每条模板右侧新增一个小 ×，点它即可删除；误删可点撤销栏恢复，最多 12 条的上限不变。", "【模板记住方向】保存时若顶部选的是收入/支出，模板会记住并显示「收 / 支」；点击时按模板自己的方向记账，不再被顶部当前模式改写。自动 AI 保存的模板按语句本身识别，旧模板也按语句自然识别。", "【备份不丢方向】PL5 备份码与 JSON 备份都会保留模板方向；旧备份没有方向仍可正常读取。"]}, {"v": "5.14.2", "t": "免提现额度收成小字，点开即改", "d": "2026-12-08", "pts": ["【免额不再整行占位】账户余额卡里去掉“免提现额度”整行和 ±100 按钮，微信/支付宝名称后只留一枚“免额 ¥x”小字，不再挡流水和内容。", "【小字直接改】点这枚小字会在本页展开一个小输入框，输入后回车或点空白即保存；语音/账房写“微信免费提现余额 1000”照样有效，提现扣免额与手续费逻辑不变。"]}, {"v": "5.14.1", "t": "退款边界、删除联动与备份关联修复", "d": "2026-12-08", "pts": ["【退款只给普通消费】「退回原渠道」只对普通支出开放：借出/还钱、提现手续费等记录不再出现退款入口，避免把还款或手续费当成消费退款。", "【删除不再留下孤儿】删除原支出会连带删除它的退款记录；删除提现手续费或提现转账会成对删除，并按这笔提现用掉的免额回补，余额不会凭空多出或少扣。", "【退款撤销真正可用】修复撤销按钮对「免额设置 / 退款 / 提现手续费」无效的问题（撤销回调缺少声明且结构不匹配），现在能正确回滚退款、手续费与免额。", "【改单保护】已有退款的账目不能再改成收入、金额不能低于已退金额；原单更换账户时，退款记录同步换到新渠道。", "【备份带走新字段】PL5 备份码新增 q 段保存免费提现额度，并用可选尾段保存退款/手续费关联；恢复后「已退款」标记、手续费联动与免额都还在，旧备份仍可正常读取。", "【AI 免额兜底】账房返回非微信/支付宝的免额结果时直接判失败，不再写入无效的 quota 账目。", "【参数集中】免额快捷步长集中为 WQ_STEP，手续费费率与最低值从 CALC.WITHDRAW_FEE_CFG 读取，减少再次漂移。"]}, {"v": "5.14.0", "t": "账单退回原渠道、微信/支付宝免费提现额度与文案自然化", "d": "2026-12-08", "pts": ["【退回原渠道】点开任意支出账目可一键全额或部分「退回原渠道」，自动生成关联退款记录、恢复原账户余额并在流水标注「已退款」，支持撤销。", "【微信/支付宝免费提现额度与自动计费】支持单独设置微信、支付宝免费提现额度（银行卡有余额时可在账户余额卡快捷 ±100 或点击修改，也可直接输入「微信免费提现余额 1000元」设定）；提现到银行卡优先扣免额，超出按 0.1% 自动计手续费（微信最低 ¥0.01、支付宝最低 ¥0.10）并支持整笔撤销。", "【洞察文案与界面精简】重写日均可用与支出结构文案，按真实金额与样本量动态匹配，不再出现「¥0.56 一碗素面配豆浆」等死板比喻；清理记账页重复提示与冗余备份水合代码。", "【液态玻璃动效与主题兼容】新增底栏液态水滴滑块、桌面指针折射流光、弹窗液态展开与入账微闪（完整兼容减弱动效/降低透明度）；修复六套主题浅深模式下 status bar 的 theme-color 同步与首帧色值对齐，清理 theme.js 不可达旧代码；全额退款自动联动移除「在用好物」，删转账联动清理提现手续费。"]}, {"v": "5.13.1", "t": "新手教程兼容新功能与教程卡自适应", "d": "2026-12-08", "pts": ["【教程补齐新功能】第三步补上「自动 AI / 支出 / 收入」三种记账方式与「先写大类也行」的提示，并把「写法 ▾」指给新手；共享步骤文案改为 2–8 人，与实际能力对齐。", "【写法示例补大类】记账页的写法速查新增「餐饮 火锅 120」这类大类写法，借贷示例改成「胡可欣借我 11」「我借胡可欣 11」两种方向。", "【教程卡不被文字撑爆】教程卡新增集中高度上限变量 --tour-card-max，正文超出时卡内滚动，长文案在小屏也不遮住顶部；值可调，删掉即回到自动高度。", "【识图账户真正落账】支付方式纠正提前到拼接记账文本之前：识图弹窗里的预填文字与确认入账都按纠正后的账户走，农商行/储蓄卡不会再被写回微信。", "【旧机教程卡兜底】教程卡高度上限改为默认 100vh，再用 @supports (height:100dvh) 覆盖为 dvh，iOS 15.4 以下与老 X5 内核不再失效。", "【多人 CSV 对齐】3–8 人导出时结算行按实际成员列数补空列，结算分类不再左移进成员分摊列。", "【玫瑰首帧】head 内联主题映射补回 '#c25a6e':'rose'，手动选玫瑰的用户冷启动不再先闪墨灰。", "【切模式连带默认账户】未手写账户时，切「支出 / 收入」会按新方向重取默认账户（如收入默认微信），不再沿用旧方向的账户。"]}, {"v": "5.13.0", "t": "大类识别、借还人名与识图账户纠正", "d": "2026-12-08", "pts": ["【大类先说也能认】「餐饮 火锅 120」这类「大类 + 备注」写法不再掉进「其他」：补了大类别名（餐饮/购物/出行/居家/教育/医疗/人情/旅游…），命中后大类词会从备注里剥掉，备注只留真正的备注。", "【借还人名不再错位】「胡可欣借我 11 元」「我借胡可欣 11」这类写法会正确记住人名、方向与备注，不再出现「别人借我」或把「元」当人名。", "【识图账户按支付方式】识图新增「支付方式原文」字段，银行名（含农商行、信用社、储蓄卡、借记卡）一律落银行卡，收单机构里的「财付通」不再把账单判成微信；模型输出后再做一次本地校验。", "【模式与识图不打架】识图、AA 分账这类结构化入账不再被「支出/收入」强制模式改写方向，人工输入才受模式影响。"]}, {"v": "5.12.0", "t": "记账页收支模式开关与自动 AI 兜底", "d": "2026-12-08", "pts": ["【记账方式可切换】记账页输入框上方新增可展开的「自动 AI / 支出 / 收入」选择，默认自动；切到支出或收入时这一笔强制按该方向记账，转账、余额补记、人情借贷不受影响，切换时弹出该模式的功能说明。", "【自动 AI 兜底】自动模式仍先走本地规则（不联网、瞬时出结果）；本地认不出、且已填 DeepSeek 密钥时，交给账房把这句话解析成结构化账目再入账，认不出会明确告诉你补什么。", "【写法与规则库】示例文案随模式改写并补上收入写法；收入词表补齐报销到账、基金赎回、二手卖出、利息、佣金等，支出词表补押金、手续费、学费、物业费等。", "【内置浏览器提示】微信/QQ 内置浏览器里语音、识图会被系统拦住，现在点语音键不再假死，直接提示「点右上角 ··· 在浏览器打开」，并在记账页常驻一条可关闭的说明。"]}, {"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}];
+  /* 版本记录：最新在前（VER / VER_LABEL 已在文件顶部集中声明，这里不再重复） */
+  var VERLOG=[{"v": "5.14.4", "t": "全局评审修复：账期口径、改删保护、备份与安全", "d": "2026-12-09", "pts": [
+    "【发薪日账期对齐】设了发薪日（如每月 25 号）后，首页默认落在当前账期，不再把发薪日到月底这段显示成「已结账、余额锁定」；月签、热力图、周视图、账房余额都按同一账期口径。",
+    "【改账删账统一保护】账房、快捷指令、点账户名、点金额改账都走同一套校验：金额不能低于已退款、退款不能超过原单、原单换账户时退款跟着换、提现改金额会重算手续费与免额。",
+    "【账房入账与手动一致】账房添加账目不再绕过落账流程：提现照扣免额、生成手续费，免额类结果单独处理不会写进流水；新增「设置免额」工具。",
+    "【云备份更稳】上传改用紧凑格式、服务端上限提到 2MB，长账本不再静默失败；自动备份失败也会明确提示一次。",
+    "【收件箱不丢账】手机快捷指令改为「先入账、后确认删除」，解析失败的那条会留在队列里。",
+    "【撤销更完整】普通记账也有 6 秒撤销；周期账单一次补记多笔能整批撤销；撤销与删除走同一条联动路径。",
+    "【日期与账户校验】非法日期（如 2 月 31 日）、负数金额、非法账户名不再进账本；备份里的 id 会先清洗再拼进页面。"
+  ]}, {"v": "5.14.3", "t": "模板可删除、方向跟随模板", "d": "2026-12-08", "pts": ["【模板能删了】每条模板右侧新增一个小 ×，点它即可删除；误删可点撤销栏恢复，最多 12 条的上限不变。", "【模板记住方向】保存时若顶部选的是收入/支出，模板会记住并显示「收 / 支」；点击时按模板自己的方向记账，不再被顶部当前模式改写。自动 AI 保存的模板按语句本身识别，旧模板也按语句自然识别。", "【备份不丢方向】PL5 备份码与 JSON 备份都会保留模板方向；旧备份没有方向仍可正常读取。"]}, {"v": "5.14.2", "t": "免提现额度收成小字，点开即改", "d": "2026-12-08", "pts": ["【免额不再整行占位】账户余额卡里去掉“免提现额度”整行和 ±100 按钮，微信/支付宝名称后只留一枚“免额 ¥x”小字，不再挡流水和内容。", "【小字直接改】点这枚小字会在本页展开一个小输入框，输入后回车或点空白即保存；语音/账房写“微信免费提现余额 1000”照样有效，提现扣免额与手续费逻辑不变。"]}, {"v": "5.14.1", "t": "退款边界、删除联动与备份关联修复", "d": "2026-12-08", "pts": ["【退款只给普通消费】「退回原渠道」只对普通支出开放：借出/还钱、提现手续费等记录不再出现退款入口，避免把还款或手续费当成消费退款。", "【删除不再留下孤儿】删除原支出会连带删除它的退款记录；删除提现手续费或提现转账会成对删除，并按这笔提现用掉的免额回补，余额不会凭空多出或少扣。", "【退款撤销真正可用】修复撤销按钮对「免额设置 / 退款 / 提现手续费」无效的问题（撤销回调缺少声明且结构不匹配），现在能正确回滚退款、手续费与免额。", "【改单保护】已有退款的账目不能再改成收入、金额不能低于已退金额；原单更换账户时，退款记录同步换到新渠道。", "【备份带走新字段】PL5 备份码新增 q 段保存免费提现额度，并用可选尾段保存退款/手续费关联；恢复后「已退款」标记、手续费联动与免额都还在，旧备份仍可正常读取。", "【AI 免额兜底】账房返回非微信/支付宝的免额结果时直接判失败，不再写入无效的 quota 账目。", "【参数集中】免额快捷步长集中为 WQ_STEP，手续费费率与最低值从 CALC.WITHDRAW_FEE_CFG 读取，减少再次漂移。"]}, {"v": "5.14.0", "t": "账单退回原渠道、微信/支付宝免费提现额度与文案自然化", "d": "2026-12-08", "pts": ["【退回原渠道】点开任意支出账目可一键全额或部分「退回原渠道」，自动生成关联退款记录、恢复原账户余额并在流水标注「已退款」，支持撤销。", "【微信/支付宝免费提现额度与自动计费】支持单独设置微信、支付宝免费提现额度（银行卡有余额时可在账户余额卡快捷 ±100 或点击修改，也可直接输入「微信免费提现余额 1000元」设定）；提现到银行卡优先扣免额，超出按 0.1% 自动计手续费（微信最低 ¥0.01、支付宝最低 ¥0.10）并支持整笔撤销。", "【洞察文案与界面精简】重写日均可用与支出结构文案，按真实金额与样本量动态匹配，不再出现「¥0.56 一碗素面配豆浆」等死板比喻；清理记账页重复提示与冗余备份水合代码。", "【液态玻璃动效与主题兼容】新增底栏液态水滴滑块、桌面指针折射流光、弹窗液态展开与入账微闪（完整兼容减弱动效/降低透明度）；修复六套主题浅深模式下 status bar 的 theme-color 同步与首帧色值对齐，清理 theme.js 不可达旧代码；全额退款自动联动移除「在用好物」，删转账联动清理提现手续费。"]}, {"v": "5.13.1", "t": "新手教程兼容新功能与教程卡自适应", "d": "2026-12-08", "pts": ["【教程补齐新功能】第三步补上「自动 AI / 支出 / 收入」三种记账方式与「先写大类也行」的提示，并把「写法 ▾」指给新手；共享步骤文案改为 2–8 人，与实际能力对齐。", "【写法示例补大类】记账页的写法速查新增「餐饮 火锅 120」这类大类写法，借贷示例改成「胡可欣借我 11」「我借胡可欣 11」两种方向。", "【教程卡不被文字撑爆】教程卡新增集中高度上限变量 --tour-card-max，正文超出时卡内滚动，长文案在小屏也不遮住顶部；值可调，删掉即回到自动高度。", "【识图账户真正落账】支付方式纠正提前到拼接记账文本之前：识图弹窗里的预填文字与确认入账都按纠正后的账户走，农商行/储蓄卡不会再被写回微信。", "【旧机教程卡兜底】教程卡高度上限改为默认 100vh，再用 @supports (height:100dvh) 覆盖为 dvh，iOS 15.4 以下与老 X5 内核不再失效。", "【多人 CSV 对齐】3–8 人导出时结算行按实际成员列数补空列，结算分类不再左移进成员分摊列。", "【玫瑰首帧】head 内联主题映射补回 '#c25a6e':'rose'，手动选玫瑰的用户冷启动不再先闪墨灰。", "【切模式连带默认账户】未手写账户时，切「支出 / 收入」会按新方向重取默认账户（如收入默认微信），不再沿用旧方向的账户。"]}, {"v": "5.13.0", "t": "大类识别、借还人名与识图账户纠正", "d": "2026-12-08", "pts": ["【大类先说也能认】「餐饮 火锅 120」这类「大类 + 备注」写法不再掉进「其他」：补了大类别名（餐饮/购物/出行/居家/教育/医疗/人情/旅游…），命中后大类词会从备注里剥掉，备注只留真正的备注。", "【借还人名不再错位】「胡可欣借我 11 元」「我借胡可欣 11」这类写法会正确记住人名、方向与备注，不再出现「别人借我」或把「元」当人名。", "【识图账户按支付方式】识图新增「支付方式原文」字段，银行名（含农商行、信用社、储蓄卡、借记卡）一律落银行卡，收单机构里的「财付通」不再把账单判成微信；模型输出后再做一次本地校验。", "【模式与识图不打架】识图、AA 分账这类结构化入账不再被「支出/收入」强制模式改写方向，人工输入才受模式影响。"]}, {"v": "5.12.0", "t": "记账页收支模式开关与自动 AI 兜底", "d": "2026-12-08", "pts": ["【记账方式可切换】记账页输入框上方新增可展开的「自动 AI / 支出 / 收入」选择，默认自动；切到支出或收入时这一笔强制按该方向记账，转账、余额补记、人情借贷不受影响，切换时弹出该模式的功能说明。", "【自动 AI 兜底】自动模式仍先走本地规则（不联网、瞬时出结果）；本地认不出、且已填 DeepSeek 密钥时，交给账房把这句话解析成结构化账目再入账，认不出会明确告诉你补什么。", "【写法与规则库】示例文案随模式改写并补上收入写法；收入词表补齐报销到账、基金赎回、二手卖出、利息、佣金等，支出词表补押金、手续费、学费、物业费等。", "【内置浏览器提示】微信/QQ 内置浏览器里语音、识图会被系统拦住，现在点语音键不再假死，直接提示「点右上角 ··· 在浏览器打开」，并在记账页常驻一条可关闭的说明。"]}, {"v": "5.11.0", "t": "共享账本支持 2–8 人多人合账", "d": "2026-12-07", "pts": ["【多人合账】共享房间不再局限于两个人：每条共同消费都会记下「每个成员各承担多少」（份额表），结算按每人「已付 - 应承担」算净额，再用最少转账算法给出「谁转给谁多少」，3 人以上也能算清。", "【两人路径不动】2 人房间沿用原来的 AA / 我全付 / 对方全付与「对方需转给你」文案，数值与旧版本逐笔一致；改版前的旧记录不会被重新解释，仍按「我 / 对方」各一半计入，界面会提示。", "【分摊更清楚】3 人以上时记一笔会实时显示每个人承担多少，结算卡改为最少转账列表，「一键结清」按转账逐笔落账并带收款人；CSV 导出按成员逐列展开。"]}, {"v": "5.10.2", "t": "iOS 键盘弹出整页放大修复", "d": "2026-12-07", "pts": ["【键盘不再放大】iOS Safari 与微信/QQ 内置浏览器在聚焦字号小于 16px 的输入框时会把整页自动放大且不缩回。此前多数输入框是 calc(16px * var(--fs))，「精巧」「极小」会落到 14.9 / 13.8px，设置页结算行、规则行还有 12.5–15px 的固定值，于是部分界面一开键盘就放大。现把输入类控件字号下限集中到 --fs-input-min（默认 16px），低于 16 抬到 16，高于 16 仍按档位缩放。", "【兼容不动版式】该修复只在 iOS WebKit（@supports -webkit-touch-callout）与窄屏触摸设备生效，桌面与大屏观感不变；要回退整块删掉即可。"]}, {"v": "5.10.1", "t": "首帧默认主题与首访配色纠正", "d": "2026-12-07", "pts": ["【首帧默认主题】head 内联脚本在本地没存主题色时把首帧落到了「玫瑰」，真机冷启动会先闪一层淡粉（启动页、状态栏一起变），等 app 起来才切回墨灰；改为首帧即墨灰，与默认主题一致。", "【一处判据固化】发布自检新增「首帧默认主题」检查：从 theme.js 的 ACCENT_DEFAULT 反推应有主题键，再核对 index.html 内联脚本的兜底键，防再漂移。"]}, {"v": "5.10.0", "t": "默认墨灰主题、六大纸墨特色升级、底栏玻璃通透度调节与顶栏胶囊优化", "d": "2026-12-07", "pts": ["【默认墨灰与六大主题特色】默认主题色切换为克制极简的「墨灰」，并补齐六套主题（墨灰/玫瑰/茶金/青蓝/松绿/暮紫）在浅色与深色双模式下的专属纸纹、圆角与对比度调校。", "【底栏玻璃通透度可调】在「设置 → 常规 → 外观与主题」新增导航栏液态玻璃通透度滑块（18%–82% 实时预览并记忆），同时保留旧浏览器自动降级保护。", "【顶部快捷胶囊交互优化】收起叉号统一固定在最左侧，右侧仍有未展示胶囊时自动浮现「›」右箭头提示，点击可平滑右滑展开。"]}, {"v": "5.9.3", "t": "彻底根治 iOS 液态玻璃静止态变纯色的问题", "d": "2026-12-07", "pts": ["【解除嵌套 Backdrop Root】移除设置页全页容器 #aiCfg.cfg-page 上的 backdrop-filter，解除 iOS WebKit 嵌套隔离边界，吸顶栏与卡片透光恢复生效。", "【校准液态玻璃光学参数】将所有玻璃参数集中到 --lg-* 变量：Dock 与卡片由过高的 76%–82% 乳白填充 + 30px 过糊洗白改为 34%–62% 半透渐变 + 14px–16px 清晰折射模糊，静止与滚动时持续透出下层内容。", "【消除切换闪烁假象】移除主题切换动画 themeSwap 中会打断 WebKit 合成的 filter:blur，液态玻璃不再只在切主题瞬间短暂出现。"]}, {"v": "5.9.2", "t": "版本兜底改为派生 + 加入经验复盘与发布自检", "d": "2026-12-07", "pts": ["【版本兜底】备份元数据里的版本兜底从写死的 v2.9.10 改成由 VER 派生，今后升版不会再漏。", "【发布自检】新增 tools/verify-release.py，一键核对资源目录、CACHE、VER 常量、版本记录与文档是否一致。", "【经验复盘】docs/经验复盘与改法约定.md 归档次次踩过的坑与「留扩展位、不写死」的改法约定。"]}];
   var verLoaded=false;
   var verExpanded=false;
   var VER_PREVIEW=4;
@@ -6675,7 +6961,7 @@ if(themeMq){
   function preloadChangelog(){
     if(verLoaded||typeof fetch!=='function') return;
     verLoaded=true;
-    fetch('assets/v5.14.3/changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
+    fetch(ASSET_BASE+'changelog.json').then(function(r){ return r.ok?r.json():null; }).then(function(arr){
       if(Array.isArray(arr)&&arr.length){
         VERLOG=arr;
         var wrap=$('vPanelWrap');
@@ -6778,19 +7064,10 @@ if(themeMq){
   render();
 
   /* 跨月自动切页签 */
-  function tickMonth(){
-    var now=monthKey(new Date());
-    if(now!==THIS_MONTH){
-      if(viewM===THIS_MONTH) viewM=now;
-      THIS_MONTH=now;
-      render();
-      toast('日期已跨月，已切换到 '+ymLabel(now)+'。');
-    }
-  }
+  /* 跨期检测已合并到 syncPeriod，这里只在可见时再兜一次 */
   document.addEventListener('visibilitychange',function(){
-    if(!document.hidden) tickMonth();
+    if(!document.hidden) syncPeriod(true);
   });
-  setInterval(tickMonth,60000);
   /* 启动完成标记：页面尾部的兜底面板靠它判断是否真的白屏 */
   try{
     document.body.setAttribute('data-ready','1');

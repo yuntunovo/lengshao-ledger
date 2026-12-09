@@ -1,14 +1,6 @@
 /* LedgerTheme v3.1.0 — 独立主题、六套纸墨配色、默认账户与预算配置渲染引擎 */
 var LedgerTheme=(function(){
-function create(ctx){
-  var $=ctx.$||function(id){return document.getElementById(id);};
-  var esc=ctx.esc, money=ctx.money, toast=ctx.toast, render=ctx.render;
-  var CH=ctx.CH, CHMAP=ctx.CHMAP, DEFCH=ctx.DEFCH, saveDefaultCh=ctx.saveDefaultCh;
-  var getState=ctx.getState;
-var THEME_KEY='pink-ledger-theme';
-/* ===== 主题色：三套低饱和预设，不再开放自定义色 ===== */
-var ACCENT_KEY='pink-ledger-accent';
-var ACCENT_DEFAULT='#5a5f6b';
+/* 六套低饱和纸墨预设：名称、主色、键、描述。改这里即同时影响设置页、账房工具与提示词。 */
 var ACCENT_PRESETS=[
   ['墨灰','#5a5f6b','ink','极简素笺底 · 克制画册'],
   ['玫瑰','#c25a6e','rose','淡绯花笺底 · 温润经典'],
@@ -17,6 +9,15 @@ var ACCENT_PRESETS=[
   ['松绿','#4f7b62','sage','青松竹纸竖纹 · 舒展护眼'],
   ['暮紫','#7c6394','plum','烟霞星砂织纹 · 柔雅圆角']
 ];
+function create(ctx){
+  var $=ctx.$||function(id){return document.getElementById(id);};
+  var esc=ctx.esc, money=ctx.money, toast=ctx.toast, render=ctx.render;
+  var CH=ctx.CH, CHMAP=ctx.CHMAP, DEFCH=ctx.DEFCH, saveDefaultCh=ctx.saveDefaultCh;
+  var getState=ctx.getState;
+var THEME_KEY='pink-ledger-theme';
+/* ===== 主题色：六套低饱和预设，不再开放自定义色 ===== */
+var ACCENT_KEY='pink-ledger-accent';
+var ACCENT_DEFAULT='#5a5f6b';
 function accentKeyFor(hex){
   for(var i=0;i<ACCENT_PRESETS.length;i++) if(ACCENT_PRESETS[i][1]===hex) return ACCENT_PRESETS[i][2];
   return 'ink';
@@ -260,6 +261,6 @@ function themeSysChanged(){
     openThemeMenu:openThemeMenu,themeSysChanged:themeSysChanged,syncThemeColor:syncThemeColor,themeMq:themeMq
   };
 }
-return {create:create};
+return {create:create,ACCENT_PRESETS:ACCENT_PRESETS};
 })();
 if(typeof module!=='undefined'&&module.exports){module.exports=LedgerTheme;}

@@ -6,7 +6,7 @@
  * - GET/PUT /api/sync : 保留旧版单口令 (X-Vault-Id) 兼容
  * - 屏蔽 /functions/* 防止旧源码泄露，其余请求交由 env.ASSETS.fetch 静态资源服务
  */
-const MAX_BYTES = 512 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_INBOX_BYTES = 6 * 1024 * 1024;
 const MAX_SNAPSHOTS = 3;
 const MAX_INBOX_ITEMS = 30;
@@ -182,6 +182,9 @@ async function handleInbox(request, env) {
   if (!user || !USER_RE.test(user)) {
     return inboxReply({ error: 'TOKEN_EXPIRED', message: '专属密钥已失效或已重置，去账本设置里重新复制一下吧。' }, 401, request, wantJson);
   }
+  if (await rateLimited(env, 'rl:inbox:' + user, 60, 60)) {
+    return inboxReply({ error: 'RATE_LIMITED', message: '入账太频繁了，等一分钟再试。' }, 429, request, wantJson);
+  }
 
   const now = new Date().toISOString();
   const prev = await getInbox(env.LEDGER_KV, user);
@@ -318,16 +321,21 @@ async function computeTotpAt(secretBytes, counter) {
 }
 
 async function verifyTotpCode(secretBase32, code) {
+  const step = await totpStepFor(secretBase32, code);
+  return step > 0;
+}
+/* 返回命中的时间步，用于防重放；0 表示不匹配 */
+async function totpStepFor(secretBase32, code) {
   const clean = String(code || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(clean) || !secretBase32) return false;
+  if (!/^\d{6}$/.test(clean) || !secretBase32) return 0;
   const secretBytes = base32Decode(secretBase32);
-  if (!secretBytes.length) return false;
+  if (!secretBytes.length) return 0;
   const step = Math.floor(Date.now() / 30000);
   for (let d = -1; d <= 1; d++) {
     const expected = await computeTotpAt(secretBytes, step + d);
-    if (safeEqual(expected, clean)) return true;
+    if (safeEqual(expected, clean)) return step + d;
   }
-  return false;
+  return 0;
 }
 
 function derToRawP256(der) {
@@ -398,8 +406,12 @@ async function verifySecondFactor(env, user, acc, body) {
   const hasPasskey = !!(acc && Array.isArray(acc.passkeys) && acc.passkeys.length);
   if (!hasTotp && !hasPasskey) return { required: false, ok: true };
   if (hasTotp && body.totpCode) {
-    const ok = await verifyTotpCode(acc.totp.secret, body.totpCode);
-    return { required: true, ok, method: 'totp' };
+    const step = await totpStepFor(acc.totp.secret, body.totpCode);
+    /* 同一个动态码只能用一次：比上次记录的时间步旧就直接拒绝 */
+    if (step > 0 && acc.totp.lastStep && step <= Number(acc.totp.lastStep)) {
+      return { required: true, ok: false, method: 'totp', replay: true };
+    }
+    return { required: true, ok: step > 0, method: 'totp', step };
   }
   if (hasPasskey && body.passkeyAssertion) {
     const chalKey = 'chal:' + user;
@@ -443,10 +455,25 @@ async function purgeUserAccount(env, user) {
   }
 }
 
+/* 简易滑动限流：KV 计数 + TTL。返回 true 表示已超限。 */
+async function rateLimited(env, key, limit, ttlSec) {
+  try {
+    const raw = await env.LEDGER_KV.get(key);
+    const n = (Number(raw) || 0) + 1;
+    await env.LEDGER_KV.put(key, String(n), { expirationTtl: Math.max(60, ttlSec || 600) });
+    return n > limit;
+  } catch (e) {
+    return false;
+  }
+}
+function clientIp(request) {
+  return String(request.headers.get('CF-Connecting-IP') || request.headers.get('X-Real-IP') || 'na').slice(0, 40);
+}
+
 async function handleAccountSync(request, env) {
   const rawText = await request.text();
   if (!rawText || rawText.length > MAX_BYTES) {
-    return jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '请求数据超过 512 KB 上限。' }, 413, request);
+    return jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '请求数据超过 ' + Math.round(MAX_BYTES / 1024) + ' KB 上限。' }, 413, request);
   }
   let body;
   try { body = JSON.parse(rawText); } catch (e) {
@@ -459,8 +486,23 @@ async function handleAccountSync(request, env) {
   if (!USER_RE.test(user)) {
     return jsonResp({ error: 'INVALID_USER', message: '账号需为 3–32 位字母、数字、点、下划线、短横线或 @。' }, 400, request);
   }
-  const allowNoHash = (action === 'delete_account' && (body.totpCode || body.passkeyAssertion));
-  if (!allowNoHash && !HASH_RE.test(authHash)) {
+  /* 登录与验证码按 IP + 账号限流，挡住穷举 */
+  if (action === 'login' || action === 'register') {
+    if (await rateLimited(env, 'rl:login:' + clientIp(request) + ':' + user, 12, 600)) {
+      return jsonResp({ error: 'RATE_LIMITED', message: '尝试次数过多，请 10 分钟后再试。' }, 429, request);
+    }
+  }
+  if (action === 'login' && body.totpCode) {
+    if (await rateLimited(env, 'rl:totp:' + clientIp(request) + ':' + user, 8, 600)) {
+      return jsonResp({ error: 'RATE_LIMITED', message: '验证码尝试过多，请 10 分钟后再试。' }, 429, request);
+    }
+  }
+  if (action === 'delete_account') {
+    if (await rateLimited(env, 'rl:del:' + clientIp(request) + ':' + user, 5, 3600)) {
+      return jsonResp({ error: 'RATE_LIMITED', message: '注销尝试过多，请一小时后再试。' }, 429, request);
+    }
+  }
+  if (!HASH_RE.test(authHash)) {
     return jsonResp({ error: 'INVALID_AUTH', message: '凭证格式不正确。' }, 400, request);
   }
 
@@ -484,14 +526,13 @@ async function handleAccountSync(request, env) {
     return jsonResp({ error: 'ACCOUNT_CORRUPT', message: '账号数据异常。' }, 500, request);
   }
   if (action === 'delete_account') {
-    const hashOk = HASH_RE.test(authHash) && safeEqual(acc.authHash, authHash);
-    let twoFaOk = false;
-    if (!hashOk && (body.totpCode || body.passkeyAssertion)) {
-      const v2 = await verifySecondFactor(env, user, acc, body);
-      twoFaOk = v2.required && v2.ok;
+    /* 注销必须带当前密码；开了二级验证的还要再过一次动态码/通行密钥 */
+    if (!safeEqual(acc.authHash, authHash)) {
+      return jsonResp({ error: 'WRONG_PASSWORD', message: '请输入当前密码后再注销。' }, 401, request);
     }
-    if (!hashOk && !twoFaOk) {
-      return jsonResp({ error: 'WRONG_PASSWORD', message: '原账号验证未通过，无法注销。' }, 401, request);
+    const v2d = await verifySecondFactor(env, user, acc, body);
+    if (v2d.required && !v2d.ok) {
+      return jsonResp({ error: 'INVALID_2FA', message: '二级验证未通过，无法注销。' }, 401, request);
     }
     await purgeUserAccount(env, user);
     return jsonResp({ ok: true, deleted: true, user }, 200, request);
@@ -514,7 +555,12 @@ async function handleAccountSync(request, env) {
       }, 200, request);
     }
     if (v2.required && !v2.ok) {
-      return jsonResp({ error: 'INVALID_2FA', message: '二级验证未通过，请重试。' }, 401, request);
+      return jsonResp({ error: 'INVALID_2FA', message: v2.replay ? '这个验证码刚用过，等下一组再试。' : '二级验证未通过，请重试。' }, 401, request);
+    }
+    if (v2.required && v2.ok && v2.step) {
+      /* 记下已用时间步，防同一个码重复登录 */
+      if (acc.totp) acc.totp.lastStep = v2.step;
+      try { await env.LEDGER_KV.put(accKey, JSON.stringify(acc)); } catch (e) {}
     }
     const snapshots = await getIndex(env.LEDGER_KV, user);
     return jsonResp({ ok: true, user, snapshots, security: accountSecurityView(acc) }, 200, request);
@@ -620,9 +666,13 @@ async function handleAccountSync(request, env) {
   }
 
   if (action === 'inbox_pull') {
+    /* 只拉不删：客户端入账成功后再回传 id 确认，解析失败的那条留在队列里 */
     const items = await getInbox(env.LEDGER_KV, user);
-    if (body.clear && items.length) {
-      try { await env.LEDGER_KV.delete('inbox:' + user); } catch (e) {}
+    if (Array.isArray(body.ack) && body.ack.length) {
+      const done = new Set(body.ack.map(x => String(x)));
+      const keep = items.filter(x => x && !done.has(String(x.id)));
+      try { await env.LEDGER_KV.put('inbox:' + user, JSON.stringify(keep.slice(-MAX_INBOX_ITEMS))); } catch (e) {}
+      return jsonResp({ ok: true, items: keep, acked: items.length - keep.length }, 200, request);
     }
     return jsonResp({ ok: true, items }, 200, request);
   }
@@ -706,7 +756,7 @@ async function handleLegacySync(request, env) {
   if (request.method === 'PUT') {
     const bodyText = await request.text();
     if (!bodyText || bodyText.length > MAX_BYTES) {
-      return jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '加密数据超过 512 KB 上限。' }, 413, request);
+      return jsonResp({ error: 'PAYLOAD_TOO_LARGE', message: '加密数据超过 ' + Math.round(MAX_BYTES / 1024) + ' KB 上限。' }, 413, request);
     }
     let obj;
     try { obj = JSON.parse(bodyText); } catch (e) {

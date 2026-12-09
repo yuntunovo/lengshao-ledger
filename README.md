@@ -1,4 +1,4 @@
-# 私房账本 · Lengshao Ledger v5.14.3
+# 私房账本 · Lengshao Ledger v5.14.4
 
 本地优先的个人 / 多人合账（2–8 人）记账 PWA。无需服务器即可记账；跨设备时启用 Cloudflare KV 端到端加密同步。支持一句话记账、AA 分摊、预算与月度洞察，可作为静态站点部署到 Cloudflare Pages。
 

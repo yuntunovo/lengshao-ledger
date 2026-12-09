@@ -137,13 +137,14 @@ function rebuildCh(){
   CH.forEach(function(c){ (c.alias||[c.name]).forEach(function(a){ CH_SORTED.push({a:a,id:c.id}); }); });
   CH_SORTED.sort(function(x,y){ return y.a.length-x.a.length; });
 }
-function objKeys(o){ return Object.keys(o||{}); }
-function loadCustomChannels(){
+function objKeys(o){ return Object.keys(o||{}); }function loadCustomChannels(){
   try{
     if(typeof localStorage==='undefined') return [];
     var arr=JSON.parse(localStorage.getItem(CUSTOM_CH_KEY)||'[]');
     if(!Array.isArray(arr)) return [];
-    return arr.filter(function(c){ return c&&c.id&&c.name&&BUILTIN_CH_IDS.indexOf(c.id)<0; }).slice(0,8);
+    return arr.filter(function(c){ return c&&c.id&&c.name&&BUILTIN_CH_IDS.indexOf(c.id)<0; }).slice(0,8).map(function(c){
+      return {id:String(c.id).replace(/[^A-Za-z0-9_-]/g,''),name:String(c.name).slice(0,8),color:safeColor(c.color),alias:Array.isArray(c.alias)?c.alias:[]};
+    }).filter(function(c){ return c.id; });
   }catch(e){ return []; }
 }
 function saveCustomChannels(){
@@ -177,18 +178,24 @@ function removeCustomChannel(id){
   saveCustomChannels();
   return true;
 }
+function safeColor(v){
+  /* 来自备份的颜色只接受 #rrggbb，避免拼进 style 时被注入 */
+  return /^#[0-9a-fA-F]{6}$/.test(String(v||''))?String(v):'#7C6394';
+}
 function setCustomChannels(list){
   for(var i=CH.length-1;i>=0;i--){ if(BUILTIN_CH_IDS.indexOf(CH[i].id)<0) CH.splice(i,1); }
   (Array.isArray(list)?list:[]).slice(0,8).forEach(function(c){
     if(!c||!c.id||!c.name||BUILTIN_CH_IDS.indexOf(c.id)>=0) return;
-    CH.push({id:String(c.id),name:String(c.name).slice(0,8),alias:Array.isArray(c.alias)&&c.alias.length?c.alias:[String(c.name).slice(0,8)],color:c.color||'#7C6394',cls:'custom',custom:true});
+    var id=String(c.id).replace(/[^A-Za-z0-9_-]/g,'');
+    if(!id) return;
+    CH.push({id:id,name:String(c.name).slice(0,8),alias:Array.isArray(c.alias)&&c.alias.length?c.alias:[String(c.name).slice(0,8)],color:safeColor(c.color),cls:'custom',custom:true});
   });
   rebuildCh();
   saveCustomChannels();
 }
 /* 启动自动加载已保存的自定义账户 */
 loadCustomChannels().forEach(function(c){
-  CH.push({id:c.id,name:c.name,alias:Array.isArray(c.alias)&&c.alias.length?c.alias:[c.name],color:c.color||'#7C6394',cls:'custom',custom:true});
+  CH.push({id:c.id,name:c.name,alias:Array.isArray(c.alias)&&c.alias.length?c.alias:[c.name],color:safeColor(c.color),cls:'custom',custom:true});
 });
 rebuildCh();
 

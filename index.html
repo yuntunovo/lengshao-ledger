@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.14.3/style.css">
+<link rel="stylesheet" href="assets/v5.14.4/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -553,7 +553,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.14.3">v5.14.3</span>
+      <span class="vver" id="vVer" data-ver="v5.14.4">v5.14.4</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -561,7 +561,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.14.3</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.14.4</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1070,10 +1070,11 @@
         <span id="migDelLoggedTxt">迁入成功后同时注销原账号并清空其云端备份</span>
       </label>
       <div class="sec-optbox" id="migDelAnonBox" hidden>
-        <span class="sec-opt-title">可选：同时注销原账号（需已开启验证器）</span>
+        <span class="sec-opt-title">可选：同时注销原账号（需原账号密码，开了验证器的再补动态码）</span>
         <div class="sec-inline-row">
           <input id="migOldUser" type="text" spellcheck="false" placeholder="原账号名（选填）">
-          <input id="migOldTotp" type="text" inputmode="numeric" maxlength="6" placeholder="6位动态码">
+          <input id="migOldPass" type="password" autocomplete="current-password" placeholder="原账号密码">
+          <input id="migOldTotp" type="text" inputmode="numeric" maxlength="6" placeholder="6位动态码（选填）">
         </div>
       </div>
       <button type="button" class="bkbtn sec-fullbtn" id="migSubmitBtn">注册新账号并迁移本机数据</button>
@@ -1204,14 +1205,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.14.3/lib/catalog.js"></script>
-<script defer src="assets/v5.14.3/lib/parse.js"></script>
-<script defer src="assets/v5.14.3/lib/calc.js"></script>
-<script defer src="assets/v5.14.3/lib/theme.js"></script>
-<script defer src="assets/v5.14.3/lib/features.js"></script>
-<script defer src="assets/v5.14.3/lib/shared.js"></script>
-<script defer src="assets/v5.14.3/lib/backup.js"></script>
-<script defer src="assets/v5.14.3/app.js"></script>
+<script defer src="assets/v5.14.4/lib/catalog.js"></script>
+<script defer src="assets/v5.14.4/lib/parse.js"></script>
+<script defer src="assets/v5.14.4/lib/calc.js"></script>
+<script defer src="assets/v5.14.4/lib/theme.js"></script>
+<script defer src="assets/v5.14.4/lib/features.js"></script>
+<script defer src="assets/v5.14.4/lib/shared.js"></script>
+<script defer src="assets/v5.14.4/lib/backup.js"></script>
+<script defer src="assets/v5.14.4/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){

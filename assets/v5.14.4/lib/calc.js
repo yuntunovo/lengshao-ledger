@@ -248,7 +248,7 @@ function create(cfg){
     var pd=Math.max(1,Math.min(28,Math.round(Number(state&&state.payday)||1)));
     var pr=periodRange(ym,pd);
     var daysTotal=pr.daysTotal;
-    var curYm=pd>1?currentPeriodYm(now,pd):opts.thisMonth;
+    var curYm=pd>1?currentPeriodYm(now,pd):(opts.thisMonth||(now.getFullYear()+'-'+pad2(now.getMonth()+1)));
     var isNow=(ym===curYm);
     var startDt=new Date(+pr.start.slice(0,4),+pr.start.slice(5,7)-1,+pr.start.slice(8,10));
     var todayDt=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -270,10 +270,12 @@ function create(cfg){
     });
     var dons=state.dons||{};
     objKeys(dons).forEach(function(dt){
-      if(dt.slice(0,7)!==ym) return;
+      /* 分分捐也按账期落位，不能按自然月切片 */
+      if(pd>1){ if(dt<pr.start||dt>pr.end) return; }
+      else if(dt.slice(0,7)!==ym) return;
       spent+=dons[dt];
-      var d=parseInt(dt.slice(8,10),10);
-      if(d>=1&&d<=daysTotal) daily[d-1]+=dons[dt];
+      var idx=Math.round((new Date(+dt.slice(0,4),+dt.slice(5,7)-1,+dt.slice(8,10))-startDt)/86400000);
+      if(idx>=0&&idx<daysTotal) daily[idx]+=dons[dt];
     });
     spent=round2(spent);
 
@@ -289,13 +291,33 @@ function create(cfg){
     if(isNow && Array.isArray(state.bills)){
       state.bills.forEach(function(b){
         if(!b||b.enabled===false) return;
-        if(b.cycle==='m'){
-          var dueDay=Math.min(b.day||1,daysTotal);
-          var recorded=its.some(function(it){
-            return (it.type||'exp')==='exp' && Math.abs(it.amount-b.amount)<0.005 && it.cat===b.cat && it.ch===b.ch;
+        function recordedCheck(cat,ch,amount){
+          return its.some(function(it){
+            return (it.type||'exp')==='exp' && Math.abs(it.amount-amount)<0.005 && it.cat===cat && it.ch===ch;
           });
-          if(!recorded && dueDay>=dayNow){
+        }
+        if(b.cycle==='m'){
+          /* 账单日按账期落位：账单日晚于发薪日的，属于账期开头的自然月 */
+          var natYm=ym;
+          if(pd>1&&(b.day||1)>=pd) natYm=prevYm(ym);
+          var dDay=Math.min(b.day||1,daysIn(natYm));
+          var dueDate=natYm+'-'+pad2(dDay);
+          var off=Math.round((new Date(+natYm.slice(0,4),+natYm.slice(5,7)-1,dDay)-startDt)/86400000)+1;
+          var dueDay=Math.max(1,Math.min(daysTotal,off));
+          if(!recordedCheck(b.cat,b.ch,b.amount) && dueDay>=dayNow && dueDate>=pr.start && dueDate<=pr.end){
             pendingBills.push({day:dueDay,label:b.label,amount:round2(b.amount)});
+            pendingBillsSum=round2(pendingBillsSum+b.amount);
+          }
+        }else if(b.cycle==='w'){
+          /* 周账单：在剩余账期里找下一个对得上的星期几 */
+          var wd=(b.day||1)%7;
+          var hitDate=null;
+          for(var w=Math.max(dayNow,1);w<=daysTotal;w++){
+            var dd=new Date(startDt.getTime()+(w-1)*86400000);
+            if((dd.getDay()||7)===wd){ hitDate={day:w,date:dd}; break; }
+          }
+          if(hitDate && !recordedCheck(b.cat,b.ch,b.amount)){
+            pendingBills.push({day:hitDate.day,label:b.label,amount:round2(b.amount)});
             pendingBillsSum=round2(pendingBillsSum+b.amount);
           }
         }

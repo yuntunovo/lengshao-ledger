@@ -94,11 +94,22 @@ var LedgerSync=(function(){
   }
   async function postApi(endpoint,payload){
     var url=(endpoint||'/api/sync').trim()||'/api/sync';
-    var res=await fetch(url,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
+    var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ ctrl.abort(); },20000):null;
+    var res;
+    try{
+      res=await fetch(url,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload),
+        signal:ctrl?ctrl.signal:undefined
+      });
+    }catch(e){
+      if(e&&e.name==='AbortError') throw new Error('网络超时，请检查连接后重试。');
+      throw new Error('连不上云同步服务，请检查网络或代理后重试。');
+    }finally{
+      if(timer) clearTimeout(timer);
+    }
     var data=null;
     try{ data=await res.json(); }catch(e){}
     if(!res.ok){
@@ -240,12 +251,21 @@ var LedgerSync=(function(){
     var newC=await deriveCreds(sess.user,newPassword);
     var snaps=await listSnapshots(endpoint,sess);
     var reEncrypted=[];
+    /* 任何一份解不开就中止：否则改完密码，那份旧密文就永远打不开了 */
     for(var i=0;i<snaps.length;i++){
+      var pulled;
       try{
-        var pulled=await pullSnapshot(endpoint,sess,snaps[i].id);
-        var env=await encryptText(pulled.text,newC.encSecret);
-        reEncrypted.push({id:snaps[i].id,envelope:env});
-      }catch(e){}
+        pulled=await pullSnapshot(endpoint,sess,snaps[i].id);
+      }catch(e){
+        throw new Error('第 '+(i+1)+' 份云端备份取不下来（'+String(e&&e.message||e)+'），已中止改密，原密码仍然有效。');
+      }
+      var env;
+      try{
+        env=await encryptText(pulled.text,newC.encSecret);
+      }catch(e){
+        throw new Error('第 '+(i+1)+' 份云端备份重新加密失败，已中止改密，原密码仍然有效。');
+      }
+      reEncrypted.push({id:snaps[i].id,envelope:env});
     }
     var res=await postApi(endpoint,{
       action:'change_password',
@@ -297,10 +317,12 @@ var LedgerSync=(function(){
     var res=await postApi(endpoint,{action:'inbox_token',user:sess.user,authHash:sess.authHash,reset:!!reset});
     return res.token||'';
   }
-  async function pullInbox(endpoint,sess,clear){
+  async function pullInbox(endpoint,sess,clear,ackIds){
     sess=sess||loadSession();
     if(!sess) return [];
-    var res=await postApi(endpoint,{action:'inbox_pull',user:sess.user,authHash:sess.authHash,clear:clear!==false});
+    var payload={action:'inbox_pull',user:sess.user,authHash:sess.authHash};
+    if(Array.isArray(ackIds)&&ackIds.length) payload.ack=ackIds;
+    var res=await postApi(endpoint,payload);
     return Array.isArray(res.items)?res.items:[];
   }
   async function deriveRoom(roomName,passphrase){

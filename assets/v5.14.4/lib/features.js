@@ -462,7 +462,7 @@ function create(ctx){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
       body:JSON.stringify({
-        model:'deepseek-flash',
+        model:(cfg&&cfg.model)||'deepseek-flash',
         thinking:{type:'disabled'},
         temperature:0.1,
         max_tokens:SCAN_MAX_TOKENS,

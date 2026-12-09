@@ -14,6 +14,14 @@ var LedgerBackup = (function () {
     target[key] = value;
   }
 
+  function validDateStr(s) {
+    var t = String(s || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+    var y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10);
+    var dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
   function copyArray(out, data, sourceKey, targetKey) {
     if (Array.isArray(data[sourceKey])) copy(out, targetKey || sourceKey, data[sourceKey]);
   }
@@ -36,9 +44,15 @@ var LedgerBackup = (function () {
 
     /* data.items 是现代 JSON 备份的权威副本；PL5 里的 items 仅作旧格式兜底。 */
     if (Array.isArray(data.items)) {
+      var seenId = {};
       var valid = data.items.every(function (item) {
-        return isObject(item) && typeof item.amount === 'number' && isFinite(item.amount) &&
-          (!item.type || ['exp', 'inc', 'adjust', 'transfer'].indexOf(item.type) >= 0);
+        if (!isObject(item) || typeof item.amount !== 'number' || !isFinite(item.amount) || item.amount < 0) return false;
+        if (item.type && ['exp', 'inc', 'adjust', 'transfer'].indexOf(item.type) < 0) return false;
+        if (item.date && !validDateStr(item.date)) return false;
+        var id = String(item.id || '');
+        if (id && seenId[id]) return false;
+        if (id) seenId[id] = 1;
+        return true;
       });
       if (!valid) throw new Error('备份中包含无法识别的账目，已停止恢复，原账本未改动');
       out.items = data.items;
@@ -47,6 +61,8 @@ var LedgerBackup = (function () {
     copyNumber(out, data, 'mustSave');
     copyNumber(out, data, 'budget');
     copyNumber(out, data, 'payday');
+    if (typeof data.donFrom === 'string') out.donFrom = data.donFrom;
+    if (typeof data.bbzFrom === 'string') out.bbzFrom = data.bbzFrom;
     if (typeof data.budgetWarn === 'boolean') out.budgetWarn = data.budgetWarn;
     if (data.budgetScope === 'global' || data.budgetScope === 'local') out.budgetScope = data.budgetScope;
 
