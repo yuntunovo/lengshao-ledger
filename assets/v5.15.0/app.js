@@ -9,8 +9,8 @@ var CAT_TREE=LedgerCatalog.CAT_TREE, CATS_EXP=LedgerCatalog.CATS_EXP, PARENTS=Le
 /* ================= 工具 ================= */
 var KEY='pink-ledger-v5';
 /* 版本与资源根目录：只在这里改，脚本/样式/更新日志路径都从它派生 */
-var VER='5.14.4';
-var VER_LABEL='5.14.4';
+var VER='5.15.0';
+var VER_LABEL='5.15.0';
 var ASSET_BASE='assets/v'+VER+'/';
 /* 时长与批量阈值：所有 setTimeout / 超时 / 上限都从这里取，避免散落写死 */
 var TUNING={
@@ -441,6 +441,25 @@ function renderMonths(){
 
 /* ================= 清单 ================= */
 var tab='exp';
+/* v5.15.0 液态玻璃：分段控件滑块。宽度/位移交给 CSS var(--gls-press-ease) 做回弹 */
+var _tabLensEl=null;
+function syncTabLens(){
+  var tabs=document.querySelector('.tabs');
+  if(!tabs) return;
+  if(!_tabLensEl||!_tabLensEl.parentNode){
+    _tabLensEl=document.createElement('span');
+    _tabLensEl.className='tab-lens';
+    _tabLensEl.setAttribute('aria-hidden','true');
+    tabs.insertBefore(_tabLensEl,tabs.firstChild);
+  }
+  var on=tabs.querySelector('.tab.on');
+  if(!on||!tabs.offsetWidth||!on.offsetWidth){ _tabLensEl.style.opacity='0'; return; }
+  _tabLensEl.style.opacity='1';
+  _tabLensEl.style.width=on.offsetWidth+'px';
+  _tabLensEl.style.height=on.offsetHeight+'px';
+  _tabLensEl.style.transform='translate3d('+on.offsetLeft+'px,'+on.offsetTop+'px,0)';
+}
+window.addEventListener('resize',function(){ requestAnimationFrame(syncTabLens); },{passive:true});
 /* v5.12.0 记账方式：auto（本地规则优先、认不出才请账房）/ exp / inc */
 var ENTRY_MODE_KEY='pink-ledger-entry-mode';
 var ENTRY_MODE=(function(){
@@ -744,6 +763,7 @@ function renderList(){
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
     b.classList.toggle('on',b.getAttribute('data-tab')===tab);
   });
+  syncTabLens();
 
   /* 借贷一行提示 */
   var hint=$('debtHint'), bits=[];
@@ -6910,7 +6930,7 @@ if(themeMq){
     }
   });
   /* 版本记录：最新在前（VER / VER_LABEL 已在文件顶部集中声明，这里不再重复） */
-  var VERLOG=[{"v": "5.14.4", "t": "全局评审修复：账期口径、改删保护、备份与安全", "d": "2026-12-09", "pts": [
+  var VERLOG=[{"v": "5.15.0", "t": "液态玻璃光学层：玻璃厚度、按压回弹与滑块", "d": "2026-12-14", "pts": ["【玻璃有厚度了】底栏、卡片、抽屉、提示条统一换上新的光学层：外沿高光、内沿暗边、顶部薄反光，观感更接近 iOS 26 的液态玻璃，仍然是纯 CSS，不跑 GPU。", "【按压会回弹】底栏按钮和分段控件按下时轻微收缩，松开用 spring 曲线弹回，不再硬切。", "【滑块会跟着走】支出 / 收入 / 调整 三段切换时，选中块像一滴液体滑到新位置，宽度和圆角一起变。", "【颜色集中管理】新增一组 --gls-* 令牌，亮暗主题各一套，之后只改令牌就能整体调观感，不再散落写死。"]}, {"v": "5.14.4", "t": "全局评审修复：账期口径、改删保护、备份与安全", "d": "2026-12-09", "pts": [
     "【发薪日账期对齐】设了发薪日（如每月 25 号）后，首页默认落在当前账期，不再把发薪日到月底这段显示成「已结账、余额锁定」；月签、热力图、周视图、账房余额都按同一账期口径。",
     "【改账删账统一保护】账房、快捷指令、点账户名、点金额改账都走同一套校验：金额不能低于已退款、退款不能超过原单、原单换账户时退款跟着换、提现改金额会重算手续费与免额。",
     "【账房入账与手动一致】账房添加账目不再绕过落账流程：提现照扣免额、生成手续费，免额类结果单独处理不会写进流水；新增「设置免额」工具。",

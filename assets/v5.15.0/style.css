@@ -2371,3 +2371,100 @@ html[data-theme="dark"] #appDock .dock-fluid{
 .tpldel:hover,.tpldel:focus-visible{opacity:1;color:var(--rose-deep);background:var(--rose-soft)}
 .tpldel:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){.tpldel{transition:none}}
+
+/* ==================== v5.15.0 Liquid Glass 光学层 ====================
+   参考 bilalgursen/liquid-glass（MIT）的 rim / bevel / tint / spring 语言，
+   用纯 CSS 复刻玻璃边缘厚度与按压回弹；不做 WebGL 折射，保留离线与低耗电。
+   所有数值集中在 --gls-* 令牌，改观感只动这一块。 */
+:root{
+  --gls-rim:rgba(255,255,255,.96);
+  --gls-rim-line:color-mix(in srgb,#ffffff 62%,var(--line));
+  --gls-edge-shade:rgba(96,66,76,.16);
+  --gls-inner:rgba(255,255,255,.55);
+  --gls-tint-a:rgba(255,246,248,.16);
+  --gls-tint-b:rgba(194,90,110,.10);
+  --gls-sheen:rgba(255,255,255,.40);
+  --gls-shadow:0 18px 44px rgba(86,60,70,.14),0 2px 6px rgba(86,60,70,.06);
+  --gls-press:.965;
+  --gls-press-ease:linear(0,.018,.07,.16,.27,.39,.5,.6,.7,.79,.86,.92,.96,.99,1.008,1.018,1.022,1.022,1.018,1.012,1.006,1.002,1);
+  --gls-dur:420ms;
+  --gls-lens-bg:linear-gradient(155deg,rgba(255,255,255,.72) 0%,color-mix(in srgb,var(--rose) 16%,transparent) 100%);
+  --gls-lens-line:color-mix(in srgb,#ffffff 52%,var(--rose-line));
+  --gls-lens-glow:0 4px 14px rgba(var(--rose-rgb),.15);
+  --gls-lens-hi:rgba(255,255,255,.78);
+}
+html[data-theme="dark"]{
+  --gls-rim:rgba(255,255,255,.22);
+  --gls-rim-line:rgba(255,255,255,.16);
+  --gls-edge-shade:rgba(0,0,0,.58);
+  --gls-inner:rgba(255,255,255,.10);
+  --gls-tint-a:rgba(255,255,255,.05);
+  --gls-tint-b:rgba(194,90,110,.07);
+  --gls-sheen:rgba(255,255,255,.12);
+  --gls-shadow:0 20px 46px rgba(0,0,0,.52),0 2px 8px rgba(0,0,0,.28);
+  --gls-lens-bg:linear-gradient(155deg,rgba(255,255,255,.16) 0%,color-mix(in srgb,var(--rose) 22%,transparent) 100%);
+  --gls-lens-line:rgba(255,255,255,.22);
+  --gls-lens-glow:0 4px 16px rgba(0,0,0,.42);
+  --gls-lens-hi:rgba(255,255,255,.26);
+}
+
+/* Dock：外投影 + 内沿高光/暗边，做出玻璃的厚度 */
+#appDock{
+  border-color:var(--gls-rim-line)!important;
+  background-image:linear-gradient(155deg,var(--gls-tint-a) 0%,transparent 44%),linear-gradient(335deg,var(--gls-tint-b) 0%,transparent 56%)!important;
+  box-shadow:var(--gls-shadow),
+    inset 0 1px 0 var(--gls-rim),
+    inset 0 -1px 0 var(--gls-edge-shade),
+    inset 1px 0 0 color-mix(in srgb,#fff 32%,transparent),
+    inset -1px 0 0 color-mix(in srgb,#fff 22%,transparent),
+    inset 0 12px 22px -16px var(--gls-inner),
+    inset 0 -18px 30px -24px var(--gls-edge-shade)!important;
+}
+
+/* 卡片：顶部薄高光 + 底部暗边，内容层已在 z-index:1，不会被盖住 */
+.card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:linear-gradient(180deg,var(--gls-sheen) 0%,transparent 13%),
+             linear-gradient(0deg,var(--gls-edge-shade) 0%,transparent 11%);
+  opacity:.55;
+}
+.card{border-color:var(--gls-rim-line)}
+
+/* 底部抽屉：上沿高光与暗边，贴住页面的一侧更像整块玻璃 */
+.sheet{
+  border-color:var(--gls-rim-line)!important;
+  box-shadow:0 -22px 54px rgba(70,48,58,.20),
+    inset 0 1px 0 var(--gls-rim),
+    inset 0 -1px 0 var(--gls-edge-shade)!important;
+}
+
+/* 提示条：一点点内沿光，避免糊在黑块上 */
+.toast{
+  box-shadow:0 12px 32px rgba(44,28,34,.26),inset 0 1px 0 rgba(255,255,255,.16);
+}
+
+/* 分段控件的液体滑块（由 app.js 定位，宽度/位移带 spring 回弹） */
+.tabs{position:relative}
+.tab-lens{
+  position:absolute;left:0;top:0;width:0;height:0;border-radius:12px;pointer-events:none;z-index:0;opacity:0;
+  background:var(--gls-lens-bg);
+  border:1px solid var(--gls-lens-line);
+  box-shadow:inset 0 1px 0 var(--gls-lens-hi),var(--gls-lens-glow);
+  transition:transform var(--gls-dur) var(--gls-press-ease),
+             width var(--gls-dur) var(--gls-press-ease),
+             height var(--gls-dur) var(--gls-press-ease),
+             opacity .18s ease;
+}
+.tab{position:relative;z-index:1;background:color-mix(in srgb,var(--rose) 4%,transparent)!important;border-color:transparent!important}
+.tab.on{background:transparent!important;color:var(--rose-deep);box-shadow:none!important}
+.tab.on::after{display:none!important}
+
+/* 按压：轻微收缩 + spring 回弹，不追求夸张 */
+.dock-btn,.dock-ai,.tab{transition:transform .34s var(--gls-press-ease),background-color .2s ease,box-shadow .2s ease,color .2s ease}
+.dock-btn:active,.dock-ai:active{transform:scale(var(--gls-press))}
+.tab:active{transform:scale(.97)}
+
+@media (prefers-reduced-motion:reduce){
+  .tab-lens,.dock-btn,.dock-ai,.tab{transition:none!important}
+  .dock-btn:active,.dock-ai:active,.tab:active{transform:none}
+}

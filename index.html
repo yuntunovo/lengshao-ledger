@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Quicksand:wght@500;600;700&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/v5.14.4/style.css">
+<link rel="stylesheet" href="assets/v5.15.0/style.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true">
@@ -224,6 +224,7 @@
         <span id="undoMsg"></span><button id="undoBtn" type="button">撤销</button>
       </div>
       <div class="tabs">
+        <span class="tab-lens" aria-hidden="true"></span>
         <button class="tab on" type="button" data-tab="exp">支出 <em id="cntExp">0 笔</em></button>
         <button class="tab" type="button" data-tab="inc">收入 <em id="cntInc">0 笔</em></button>
         <button class="tab" type="button" data-tab="adj">调整 <em id="cntAdj">0 笔</em></button>
@@ -553,7 +554,7 @@
     </div>
     <div class="vwrap" id="vWrap">
     <button class="vpill" id="vPill" type="button" aria-expanded="false" aria-controls="vPanel">
-      <span class="vver" id="vVer" data-ver="v5.14.4">v5.14.4</span>
+      <span class="vver" id="vVer" data-ver="v5.15.0">v5.15.0</span>
       <span class="vlab">更新记录</span>
       <svg class="vchev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg>
     </button>
@@ -561,7 +562,7 @@
       <div class="vpanel-inner">
         <div class="vpanel" id="vPanel">
           <div class="vp-head">
-            <span>当前 <b id="vCur">v5.14.4</b></span><i id="vCount">更新记录</i>
+            <span>当前 <b id="vCur">v5.15.0</b></span><i id="vCount">更新记录</i>
           </div>
           <ul class="vlist" id="vList"></ul>
           <button class="vmore" id="vMoreBtn" type="button" hidden>
@@ -1205,14 +1206,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i class="toast-dot" aria-hidden="true"></i><span id="toastText"></span></div>
 
-<script defer src="assets/v5.14.4/lib/catalog.js"></script>
-<script defer src="assets/v5.14.4/lib/parse.js"></script>
-<script defer src="assets/v5.14.4/lib/calc.js"></script>
-<script defer src="assets/v5.14.4/lib/theme.js"></script>
-<script defer src="assets/v5.14.4/lib/features.js"></script>
-<script defer src="assets/v5.14.4/lib/shared.js"></script>
-<script defer src="assets/v5.14.4/lib/backup.js"></script>
-<script defer src="assets/v5.14.4/app.js"></script>
+<script defer src="assets/v5.15.0/lib/catalog.js"></script>
+<script defer src="assets/v5.15.0/lib/parse.js"></script>
+<script defer src="assets/v5.15.0/lib/calc.js"></script>
+<script defer src="assets/v5.15.0/lib/theme.js"></script>
+<script defer src="assets/v5.15.0/lib/features.js"></script>
+<script defer src="assets/v5.15.0/lib/shared.js"></script>
+<script defer src="assets/v5.15.0/lib/backup.js"></script>
+<script defer src="assets/v5.15.0/app.js"></script>
 <script>
 /* 启动兜底：脚本报错或 8 秒还没渲染出来时，给一个能自救的卡片，不再只留白屏 */
 (function(){
